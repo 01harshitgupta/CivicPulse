@@ -8,25 +8,35 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        navy: {
-          950: '#040814',
-          900: '#070d1f',
-          850: '#0b142c',
-          800: '#0f1b38',
-          700: '#17254a',
+        paper: {
+          50: '#FDFCF9',
+          100: '#F5F4F0',
+          200: '#EBE9E2',
+          300: '#DDDAD0',
         },
-        cyanaccent: '#22d3ee',
+        ink: {
+          950: '#0F1419',
+          900: '#161C24',
+          800: '#242C37',
+          700: '#3D4756',
+          600: '#556070',
+          500: '#6E7888',
+          400: '#8F98A6',
+        },
+        civic: {
+          50: '#EFF4FA',
+          100: '#DCE6F3',
+          200: '#B9CEE7',
+          500: '#2B62A6',
+          600: '#1B4D89',
+          700: '#143B6B',
+          800: '#0E2B50',
+        },
       },
       fontFamily: {
         sans: ['var(--font-sans)', 'system-ui', 'sans-serif'],
+        serif: ['var(--font-serif)', 'Georgia', 'serif'],
         mono: ['var(--font-mono)', 'ui-monospace', 'monospace'],
-      },
-      backgroundImage: {
-        'radial-grid':
-          'radial-gradient(circle at 1px 1px, rgba(148,163,184,0.09) 1px, transparent 0)',
-      },
-      backgroundSize: {
-        grid: '28px 28px',
       },
     },
   },

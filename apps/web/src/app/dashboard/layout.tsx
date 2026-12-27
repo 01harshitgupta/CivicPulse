@@ -46,10 +46,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   if (loading || !user) {
     return (
-      <div className="min-h-screen bg-navy-950 flex items-center justify-center">
-        <div className="flex flex-col items-center gap-3 text-slate-400 text-sm">
-          <div className="h-8 w-8 rounded-full border-2 border-cyan-500/30 border-t-cyan-400 animate-spin" />
-          Verifying session…
+      <div className="min-h-screen bg-paper-100 flex items-center justify-center">
+        <div className="flex flex-col items-center gap-3 text-ink-500 text-xs font-mono">
+          <div className="h-6 w-6 rounded-full border-2 border-paper-300 border-t-ink-900 animate-spin" />
+          VERIFYING SESSION…
         </div>
       </div>
     );
@@ -61,34 +61,33 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   };
 
   return (
-    <div className="min-h-screen bg-navy-950 text-slate-100 flex">
-      {/* Mobile overlay */}
+    <div className="min-h-screen bg-paper-100 text-ink-950 flex">
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden"
+          className="fixed inset-0 z-40 bg-ink-950/40 backdrop-blur-[1px] lg:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
-      {/* Sidebar */}
+      {/* High-contrast architectural ink sidebar */}
       <aside
         className={cn(
-          'fixed lg:sticky top-0 left-0 z-50 h-screen w-64 shrink-0 border-r border-white/[0.07] bg-navy-900/95 backdrop-blur-xl flex flex-col transition-transform duration-200',
+          'fixed lg:sticky top-0 left-0 z-50 h-screen w-60 shrink-0 bg-ink-950 text-paper-200 flex flex-col border-r border-ink-900 transition-transform duration-200',
           sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         )}
       >
-        <div className="flex h-16 items-center justify-between px-5 border-b border-white/[0.07]">
-          <BrandLogo href="/dashboard" subtitle />
+        <div className="flex h-16 items-center justify-between px-5 border-b border-white/10">
+          <BrandLogo href="/dashboard" subtitle tone="light" />
           <button
             type="button"
-            className="lg:hidden text-slate-400 hover:text-white"
+            className="lg:hidden text-ink-400 hover:text-white"
             onClick={() => setSidebarOpen(false)}
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
+        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-0.5">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active =
@@ -101,37 +100,37 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 href={item.href}
                 onClick={() => setSidebarOpen(false)}
                 className={cn(
-                  'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition',
+                  'flex items-center gap-2.5 rounded-md px-3 py-2 text-[13px] font-medium transition',
                   active
-                    ? 'bg-gradient-to-r from-blue-600/25 to-cyan-500/15 text-cyan-200 border border-cyan-500/25'
-                    : 'text-slate-400 hover:text-white hover:bg-white/[0.05] border border-transparent'
+                    ? 'bg-white text-ink-950 shadow-sm'
+                    : 'text-ink-400 hover:text-white hover:bg-white/[0.06]'
                 )}
               >
-                <Icon className={cn('h-4 w-4 shrink-0', active ? 'text-cyan-400' : 'text-slate-500')} />
+                <Icon className={cn('h-4 w-4 shrink-0', active ? 'text-civic-600' : 'text-ink-500')} />
                 {item.label}
               </Link>
             );
           })}
 
-          <div className="pt-4 mt-4 border-t border-white/[0.07]">
+          <div className="pt-4 mt-4 border-t border-white/10">
             <Link
               href="/voice-demo"
-              className="flex items-center gap-3 rounded-lg border border-cyan-500/25 bg-cyan-500/10 px-3 py-2.5 text-sm font-medium text-cyan-200 hover:bg-cyan-500/20 transition"
+              className="flex items-center gap-2.5 rounded-md border border-white/15 bg-white/[0.04] px-3 py-2 text-[13px] font-medium text-paper-100 hover:bg-white/[0.1] transition"
             >
-              <Mic className="h-4 w-4 text-cyan-400" />
-              Voice AI Simulator
+              <Mic className="h-4 w-4 text-emerald-400" />
+              Voice Simulator
             </Link>
           </div>
         </nav>
 
-        <div className="border-t border-white/[0.07] p-4 space-y-3">
+        <div className="border-t border-white/10 p-4 space-y-3">
           <div className="flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-full bg-gradient-to-br from-blue-600 to-violet-600 flex items-center justify-center text-xs font-bold text-white shrink-0">
+            <div className="h-7 w-7 rounded bg-civic-600 flex items-center justify-center text-xs font-semibold text-white shrink-0">
               {user.fullName.charAt(0).toUpperCase()}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-xs font-semibold text-white truncate">{user.fullName}</div>
-              <div className="text-[10px] font-mono uppercase tracking-wide text-slate-400">
+              <div className="text-xs font-medium text-white truncate">{user.fullName}</div>
+              <div className="text-[10px] font-mono uppercase tracking-wide text-ink-400">
                 {user.role.replace('_', ' ')}
               </div>
             </div>
@@ -139,7 +138,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <button
             type="button"
             onClick={handleLogout}
-            className="w-full flex items-center justify-center gap-2 rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-xs text-slate-300 hover:bg-rose-500/15 hover:text-rose-200 hover:border-rose-500/30 transition"
+            className="w-full flex items-center justify-center gap-2 rounded-md border border-white/15 bg-transparent px-3 py-1.5 text-xs text-ink-300 hover:bg-white/10 hover:text-white transition"
           >
             <LogOut className="h-3.5 w-3.5" />
             Sign Out
@@ -149,7 +148,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
       {/* Main Content */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-white/[0.07] bg-navy-950/85 backdrop-blur-md px-4 sm:px-6">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-paper-300 bg-paper-50/95 backdrop-blur-sm px-4 sm:px-6">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -159,33 +158,31 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <Menu className="h-5 w-5" />
             </button>
             <div className="truncate">
-              <div className="text-sm font-semibold text-white truncate">
+              <div className="text-sm font-semibold text-ink-950 truncate">
                 {organization?.name ?? 'CivicPulse Council'}
               </div>
-              <div className="text-[11px] text-slate-500 truncate">
-                {organization?.countryCode} · Languages: {organization?.supportedLanguages.join(', ').toUpperCase()} · Emergency: {organization?.emergencyNumber}
+              <div className="text-[11px] font-mono text-ink-500 truncate">
+                {organization?.countryCode} · {organization?.supportedLanguages.join('/').toUpperCase()} · SOS {organization?.emergencyNumber}
               </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <span
+            className={cn(
+              'hidden sm:inline-flex items-center gap-1.5 rounded-sm border px-2.5 py-1 text-[11px] font-mono font-medium',
+              authMode === 'supabase'
+                ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
+                : 'border-amber-300 bg-amber-50 text-amber-900'
+            )}
+          >
             <span
               className={cn(
-                'hidden sm:inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium',
-                authMode === 'supabase'
-                  ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-                  : 'border-amber-500/30 bg-amber-500/10 text-amber-200'
+                'h-1.5 w-1.5 rounded-full',
+                authMode === 'supabase' ? 'bg-emerald-600' : 'bg-amber-600'
               )}
-            >
-              <span
-                className={cn(
-                  'h-1.5 w-1.5 rounded-full',
-                  authMode === 'supabase' ? 'bg-emerald-400' : 'bg-amber-400'
-                )}
-              />
-              {authMode === 'supabase' ? 'Supabase Connected' : 'Local Demo Mode'}
-            </span>
-          </div>
+            />
+            {authMode === 'supabase' ? 'SUPABASE LIVE' : 'LOCAL DEMO MODE'}
+          </span>
         </header>
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">

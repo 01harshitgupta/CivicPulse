@@ -31,22 +31,21 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen bg-navy-950 flex items-center justify-center p-4 relative overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 bg-radial-grid opacity-35" />
-      <div className="w-full max-w-md relative z-10">
-        <div className="flex justify-center mb-8">
+    <div className="min-h-screen bg-paper-100 flex items-center justify-center p-4">
+      <div className="w-full max-w-md">
+        <div className="flex justify-center mb-7">
           <BrandLogo subtitle />
         </div>
 
-        <div className="glass-panel rounded-2xl p-7">
-          <h1 className="text-xl font-bold text-white">Create an Account</h1>
-          <p className="text-xs text-slate-400 mt-1 mb-6">
+        <div className="surface-card p-7">
+          <h1 className="font-serif text-2xl font-medium text-ink-950">Create an account</h1>
+          <p className="text-xs text-ink-500 mt-1 mb-6">
             Register an administrator account for your CivicPulse workspace.
           </p>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5">Full name</label>
+              <label className="block text-xs font-medium text-ink-700 mb-1.5">Full name</label>
               <input
                 type="text"
                 required
@@ -58,7 +57,7 @@ export default function RegisterPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5">Email address</label>
+              <label className="block text-xs font-medium text-ink-700 mb-1.5">Email address</label>
               <input
                 type="email"
                 required
@@ -69,7 +68,7 @@ export default function RegisterPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5">Password (min 8 chars)</label>
+              <label className="block text-xs font-medium text-ink-700 mb-1.5">Password (min 8 chars)</label>
               <input
                 type="password"
                 required
@@ -82,7 +81,7 @@ export default function RegisterPage() {
             </div>
 
             {error && (
-              <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+              <div className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-900">
                 {error}
               </div>
             )}
@@ -93,9 +92,9 @@ export default function RegisterPage() {
             </button>
           </form>
 
-          <p className="mt-5 text-center text-xs text-slate-400">
+          <p className="mt-5 text-center text-xs text-ink-500">
             Already have an account?{' '}
-            <Link href="/login" className="text-cyan-400 hover:text-cyan-300 font-medium">
+            <Link href="/login" className="text-civic-600 hover:underline font-medium">
               Sign in
             </Link>
           </p>

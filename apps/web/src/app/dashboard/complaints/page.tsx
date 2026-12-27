@@ -15,15 +15,7 @@ import {
   type DepartmentWithStats,
   type PaginatedResult,
 } from '@civicpulse/shared';
-import {
-  ArrowUpDown,
-  ChevronLeft,
-  ChevronRight,
-  Plus,
-  Search,
-  Sparkles,
-  X,
-} from 'lucide-react';
+import { ArrowUpDown, ChevronLeft, ChevronRight, Plus, Search, Sparkles, X } from 'lucide-react';
 import { CategoryBadge, PriorityBadge, StatusBadge } from '@/components/ui/Badges';
 import { apiRequest } from '@/lib/api';
 import { formatRelativeDate } from '@/lib/utils';
@@ -42,7 +34,6 @@ export default function ComplaintsPage() {
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
 
-  // Create form state
   const [desc, setDesc] = useState('');
   const [locationText, setLocationText] = useState('');
   const [landmark, setLandmark] = useState('');
@@ -80,7 +71,7 @@ export default function ComplaintsPage() {
   }, []);
 
   useEffect(() => {
-    const timer = setTimeout(fetchComplaints, 200);
+    const timer = setTimeout(fetchComplaints, 180);
     return () => clearTimeout(timer);
   }, [fetchComplaints]);
 
@@ -135,12 +126,11 @@ export default function ComplaintsPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-paper-300">
         <div>
-          <h1 className="text-2xl font-bold text-white">Complaint Management</h1>
-          <p className="text-sm text-slate-400 mt-1">
-            Search, filter, sort, triage, and route civic reports with complete auditability.
-          </p>
+          <div className="label-overline text-civic-600">Case Registry</div>
+          <h1 className="font-serif text-3xl font-medium text-ink-950 mt-1">Complaints</h1>
+          <p className="text-sm text-ink-600 mt-1">Search, filter, sort, create, and route civic reports.</p>
         </div>
         <button type="button" onClick={() => setModalOpen(true)} className="btn-primary text-xs py-2">
           <Plus className="h-4 w-4" />
@@ -148,178 +138,90 @@ export default function ComplaintsPage() {
         </button>
       </div>
 
-      {/* Filters Toolbar */}
-      <div className="surface-card p-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+      <div className="surface-card p-3.5 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-6">
         <div className="relative lg:col-span-2">
-          <Search className="h-4 w-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="h-4 w-4 text-ink-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
+            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             placeholder="Search ticket ID, description, location…"
-            className="input-field pl-9 py-2 text-xs"
+            className="input-field pl-9 py-1.5 text-xs"
           />
         </div>
-        <select
-          value={category}
-          onChange={(e) => {
-            setCategory(e.target.value);
-            setPage(1);
-          }}
-          className="input-field py-2 text-xs"
-        >
+        <select value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }} className="input-field py-1.5 text-xs">
           <option value="">All Categories</option>
-          {COMPLAINT_CATEGORIES.map((c) => (
-            <option key={c} value={c}>{CATEGORY_META[c].label}</option>
-          ))}
+          {COMPLAINT_CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_META[c].label}</option>)}
         </select>
-        <select
-          value={status}
-          onChange={(e) => {
-            setStatus(e.target.value);
-            setPage(1);
-          }}
-          className="input-field py-2 text-xs"
-        >
+        <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className="input-field py-1.5 text-xs">
           <option value="">All Statuses</option>
-          {COMPLAINT_STATUSES.map((s) => (
-            <option key={s} value={s}>{STATUS_META[s].label}</option>
-          ))}
+          {COMPLAINT_STATUSES.map((s) => <option key={s} value={s}>{STATUS_META[s].label}</option>)}
         </select>
-        <select
-          value={priority}
-          onChange={(e) => {
-            setPriority(e.target.value);
-            setPage(1);
-          }}
-          className="input-field py-2 text-xs"
-        >
+        <select value={priority} onChange={(e) => { setPriority(e.target.value); setPage(1); }} className="input-field py-1.5 text-xs">
           <option value="">All Priorities</option>
-          {COMPLAINT_PRIORITIES.map((p) => (
-            <option key={p} value={p}>{p.toUpperCase()}</option>
-          ))}
+          {COMPLAINT_PRIORITIES.map((p) => <option key={p} value={p}>{p.toUpperCase()}</option>)}
         </select>
-        <select
-          value={departmentId}
-          onChange={(e) => {
-            setDepartmentId(e.target.value);
-            setPage(1);
-          }}
-          className="input-field py-2 text-xs"
-        >
+        <select value={departmentId} onChange={(e) => { setDepartmentId(e.target.value); setPage(1); }} className="input-field py-1.5 text-xs">
           <option value="">All Departments</option>
-          {departments.map((d) => (
-            <option key={d.id} value={d.id}>{d.name}</option>
-          ))}
+          {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
         </select>
       </div>
 
-      {/* Table */}
       <div className="surface-card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-white/[0.08] bg-navy-950/60 text-slate-400 uppercase tracking-wider text-[10px]">
+            <thead className="border-b border-paper-300 bg-paper-50 text-ink-500 uppercase tracking-wider text-[10px]">
               <tr>
                 <th className="px-4 py-3 font-semibold">
-                  <button
-                    type="button"
-                    className="inline-flex items-center gap-1 hover:text-white"
-                    onClick={() => {
-                      setSortBy('ticketId');
-                      setSortOrder((o) => (o === 'asc' ? 'desc' : 'asc'));
-                    }}
-                  >
+                  <button type="button" className="inline-flex items-center gap-1 hover:text-ink-950" onClick={() => { setSortBy('ticketId'); setSortOrder((o) => (o === 'asc' ? 'desc' : 'asc')); }}>
                     Ticket <ArrowUpDown className="h-3 w-3" />
                   </button>
                 </th>
                 <th className="px-4 py-3 font-semibold">Issue &amp; Location</th>
                 <th className="px-4 py-3 font-semibold">Category</th>
                 <th className="px-4 py-3 font-semibold">
-                  <button
-                    type="button"
-                    className="inline-flex items-center gap-1 hover:text-white"
-                    onClick={() => {
-                      setSortBy('priority');
-                      setSortOrder((o) => (o === 'asc' ? 'desc' : 'asc'));
-                    }}
-                  >
+                  <button type="button" className="inline-flex items-center gap-1 hover:text-ink-950" onClick={() => { setSortBy('priority'); setSortOrder((o) => (o === 'asc' ? 'desc' : 'asc')); }}>
                     Priority <ArrowUpDown className="h-3 w-3" />
                   </button>
                 </th>
                 <th className="px-4 py-3 font-semibold">Department</th>
                 <th className="px-4 py-3 font-semibold">Status</th>
                 <th className="px-4 py-3 font-semibold">
-                  <button
-                    type="button"
-                    className="inline-flex items-center gap-1 hover:text-white"
-                    onClick={() => {
-                      setSortBy('createdAt');
-                      setSortOrder((o) => (o === 'asc' ? 'desc' : 'asc'));
-                    }}
-                  >
+                  <button type="button" className="inline-flex items-center gap-1 hover:text-ink-950" onClick={() => { setSortBy('createdAt'); setSortOrder((o) => (o === 'asc' ? 'desc' : 'asc')); }}>
                     Created <ArrowUpDown className="h-3 w-3" />
                   </button>
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/[0.06]">
+            <tbody className="divide-y divide-paper-200">
               {loading ? (
                 [...Array(5)].map((_, i) => (
-                  <tr key={i}>
-                    <td colSpan={7} className="px-4 py-4">
-                      <div className="h-4 bg-white/[0.04] rounded animate-pulse" />
-                    </td>
-                  </tr>
+                  <tr key={i}><td colSpan={7} className="px-4 py-4"><div className="h-4 bg-paper-200 rounded animate-pulse" /></td></tr>
                 ))
               ) : !data || data.data.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="px-4 py-12 text-center text-slate-400">
-                    No complaints match your current filters.
-                  </td>
-                </tr>
+                <tr><td colSpan={7} className="px-4 py-12 text-center text-ink-500">No complaints match your filters.</td></tr>
               ) : (
                 data.data.map((c) => (
-                  <tr key={c.id} className="hover:bg-white/[0.025] transition">
+                  <tr key={c.id} className="hover:bg-paper-50 transition">
                     <td className="px-4 py-3.5 whitespace-nowrap">
-                      <Link
-                        href={`/dashboard/complaints/${c.id}`}
-                        className="font-mono text-cyan-400 hover:text-cyan-300 font-medium"
-                      >
+                      <Link href={`/dashboard/complaints/${c.id}`} className="font-mono text-civic-700 hover:underline font-medium">
                         {c.ticketId}
                       </Link>
-                      <div className="text-[10px] text-slate-500 mt-0.5 uppercase">
-                        {c.source.replace('_', ' ')}
-                      </div>
+                      <div className="text-[10px] font-mono text-ink-400 mt-0.5 uppercase">{c.source.replace('_', ' ')}</div>
                     </td>
                     <td className="px-4 py-3.5 max-w-xs">
-                      <Link
-                        href={`/dashboard/complaints/${c.id}`}
-                        className="font-medium text-white hover:text-cyan-200 line-clamp-1"
-                      >
+                      <Link href={`/dashboard/complaints/${c.id}`} className="font-medium text-ink-950 hover:text-civic-700 line-clamp-1">
                         {c.title}
                       </Link>
-                      <div className="text-slate-500 truncate mt-0.5">{c.locationText}</div>
+                      <div className="text-ink-500 truncate mt-0.5">{c.locationText}</div>
                     </td>
-                    <td className="px-4 py-3.5 whitespace-nowrap">
-                      <CategoryBadge category={c.category} />
+                    <td className="px-4 py-3.5 whitespace-nowrap"><CategoryBadge category={c.category} /></td>
+                    <td className="px-4 py-3.5 whitespace-nowrap"><PriorityBadge priority={c.priority} /></td>
+                    <td className="px-4 py-3.5 whitespace-nowrap text-ink-700">
+                      {(c.departmentId && deptNameMap.get(c.departmentId)) || <span className="text-ink-400 italic">Unassigned</span>}
                     </td>
-                    <td className="px-4 py-3.5 whitespace-nowrap">
-                      <PriorityBadge priority={c.priority} />
-                    </td>
-                    <td className="px-4 py-3.5 whitespace-nowrap text-slate-300">
-                      {(c.departmentId && deptNameMap.get(c.departmentId)) || (
-                        <span className="text-slate-500 italic">Unassigned</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3.5 whitespace-nowrap">
-                      <StatusBadge status={c.status} />
-                    </td>
-                    <td className="px-4 py-3.5 whitespace-nowrap text-slate-400">
-                      {formatRelativeDate(c.createdAt)}
-                    </td>
+                    <td className="px-4 py-3.5 whitespace-nowrap"><StatusBadge status={c.status} /></td>
+                    <td className="px-4 py-3.5 whitespace-nowrap font-mono text-[11px] text-ink-500">{formatRelativeDate(c.createdAt)}</td>
                   </tr>
                 ))
               )}
@@ -327,27 +229,16 @@ export default function ComplaintsPage() {
           </table>
         </div>
 
-        {/* Pagination */}
         {data && (
-          <div className="flex items-center justify-between border-t border-white/[0.07] px-4 py-3 text-xs text-slate-400">
-            <span>
-              Showing {data.data.length} of {data.total} complaint(s) · Page {data.page} of {data.totalPages}
+          <div className="flex items-center justify-between border-t border-paper-300 bg-paper-50 px-4 py-3 text-xs text-ink-600">
+            <span className="font-mono text-[11px]">
+              {data.data.length} / {data.total} tickets · Page {data.page} of {data.totalPages}
             </span>
             <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="btn-secondary py-1 px-2.5 text-xs"
-              >
+              <button type="button" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="btn-secondary py-1 px-2.5 text-xs">
                 <ChevronLeft className="h-3.5 w-3.5" /> Prev
               </button>
-              <button
-                type="button"
-                disabled={page >= data.totalPages}
-                onClick={() => setPage((p) => p + 1)}
-                className="btn-secondary py-1 px-2.5 text-xs"
-              >
+              <button type="button" disabled={page >= data.totalPages} onClick={() => setPage((p) => p + 1)} className="btn-secondary py-1 px-2.5 text-xs">
                 Next <ChevronRight className="h-3.5 w-3.5" />
               </button>
             </div>
@@ -355,16 +246,15 @@ export default function ComplaintsPage() {
         )}
       </div>
 
-      {/* Create Complaint Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="glass-panel rounded-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto p-6">
-            <div className="flex items-center justify-between mb-5">
+        <div className="fixed inset-0 z-50 bg-ink-950/50 backdrop-blur-[1px] flex items-center justify-center p-4">
+          <div className="glass-panel w-full max-w-xl max-h-[90vh] overflow-y-auto p-6">
+            <div className="flex items-center justify-between mb-5 pb-3 border-b border-paper-200">
               <div>
-                <h2 className="text-lg font-bold text-white">Log Civic Complaint</h2>
-                <p className="text-xs text-slate-400">AI automatically classifies, checks duplicates, and recommends a department.</p>
+                <h2 className="font-serif text-xl font-medium text-ink-950">Log Civic Complaint</h2>
+                <p className="text-xs text-ink-500">AI classifies, checks duplicates, and suggests a department.</p>
               </div>
-              <button type="button" onClick={() => setModalOpen(false)} className="text-slate-400 hover:text-white">
+              <button type="button" onClick={() => setModalOpen(false)} className="text-ink-400 hover:text-ink-900">
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -372,40 +262,28 @@ export default function ComplaintsPage() {
             <form onSubmit={handleCreate} className="space-y-4">
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-medium text-slate-300">Description *</label>
-                  <button
-                    type="button"
-                    onClick={runAiPreview}
-                    className="inline-flex items-center gap-1 text-[11px] font-medium text-cyan-400 hover:text-cyan-300"
-                  >
+                  <label className="text-xs font-medium text-ink-700">Description *</label>
+                  <button type="button" onClick={runAiPreview} className="inline-flex items-center gap-1 text-[11px] font-medium text-civic-600 hover:underline">
                     <Sparkles className="h-3 w-3" /> Analyze with AI
                   </button>
                 </div>
-                <textarea
-                  required
-                  minLength={5}
-                  rows={3}
-                  value={desc}
-                  onChange={(e) => setDesc(e.target.value)}
-                  placeholder="Describe the civic issue clearly..."
-                  className="input-field"
-                />
+                <textarea required minLength={5} rows={3} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Describe the civic issue clearly…" className="input-field" />
               </div>
 
               {aiPreview && (
-                <div className="rounded-xl border border-cyan-500/25 bg-cyan-500/10 p-3 text-xs space-y-1">
-                  <div className="font-semibold text-cyan-200 flex items-center justify-between">
+                <div className="rounded-md border border-civic-200 bg-civic-50 p-3 text-xs space-y-1 text-civic-800">
+                  <div className="font-semibold flex items-center justify-between">
                     <span>AI Suggestion ({aiPreview.providerUsed})</span>
                     <span className="font-mono">{Math.round(aiPreview.categoryConfidence * 100)}% conf</span>
                   </div>
-                  <div className="text-slate-300">
+                  <div>
                     Category: <strong>{CATEGORY_META[aiPreview.category].label}</strong> · Priority:{' '}
                     <strong>{aiPreview.priority.toUpperCase()}</strong> · Dept:{' '}
                     <strong>{aiPreview.recommendedDepartmentName || 'Unassigned'}</strong>
                   </div>
                   {aiPreview.possibleDuplicates.length > 0 && (
-                    <div className="text-amber-300">
-                      Possible duplicate detected: {aiPreview.possibleDuplicates[0].ticketId} ({aiPreview.possibleDuplicates[0].reason})
+                    <div className="text-amber-800">
+                      Possible duplicate: {aiPreview.possibleDuplicates[0].ticketId} ({aiPreview.possibleDuplicates[0].reason})
                     </div>
                   )}
                 </div>
@@ -413,89 +291,50 @@ export default function ComplaintsPage() {
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1">Location *</label>
-                  <input
-                    required
-                    value={locationText}
-                    onChange={(e) => setLocationText(e.target.value)}
-                    placeholder="Street, area, ward..."
-                    className="input-field"
-                  />
+                  <label className="block text-xs font-medium text-ink-700 mb-1">Location *</label>
+                  <input required value={locationText} onChange={(e) => setLocationText(e.target.value)} placeholder="Street, area, ward…" className="input-field" />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1">Nearby Landmark</label>
-                  <input
-                    value={landmark}
-                    onChange={(e) => setLandmark(e.target.value)}
-                    placeholder="Metro gate, hospital..."
-                    className="input-field"
-                  />
+                  <label className="block text-xs font-medium text-ink-700 mb-1">Nearby Landmark</label>
+                  <input value={landmark} onChange={(e) => setLandmark(e.target.value)} placeholder="Metro gate, hospital…" className="input-field" />
                 </div>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1">Category (auto if blank)</label>
-                  <select
-                    value={formCategory}
-                    onChange={(e) => setFormCategory(e.target.value as ComplaintCategory | '')}
-                    className="input-field"
-                  >
+                  <label className="block text-xs font-medium text-ink-700 mb-1">Category (auto if blank)</label>
+                  <select value={formCategory} onChange={(e) => setFormCategory(e.target.value as ComplaintCategory | '')} className="input-field">
                     <option value="">Auto-detect via AI</option>
-                    {COMPLAINT_CATEGORIES.map((c) => (
-                      <option key={c} value={c}>{CATEGORY_META[c].label}</option>
-                    ))}
+                    {COMPLAINT_CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_META[c].label}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1">Priority (auto if blank)</label>
-                  <select
-                    value={formPriority}
-                    onChange={(e) => setFormPriority(e.target.value as ComplaintPriority | '')}
-                    className="input-field"
-                  >
+                  <label className="block text-xs font-medium text-ink-700 mb-1">Priority (auto if blank)</label>
+                  <select value={formPriority} onChange={(e) => setFormPriority(e.target.value as ComplaintPriority | '')} className="input-field">
                     <option value="">Auto-score via rules</option>
-                    {COMPLAINT_PRIORITIES.map((p) => (
-                      <option key={p} value={p}>{p.toUpperCase()}</option>
-                    ))}
+                    {COMPLAINT_PRIORITIES.map((p) => <option key={p} value={p}>{p.toUpperCase()}</option>)}
                   </select>
                 </div>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1">Citizen Name (optional)</label>
-                  <input
-                    value={citizenName}
-                    onChange={(e) => setCitizenName(e.target.value)}
-                    placeholder="Optional"
-                    className="input-field"
-                  />
+                  <label className="block text-xs font-medium text-ink-700 mb-1">Citizen Name (optional)</label>
+                  <input value={citizenName} onChange={(e) => setCitizenName(e.target.value)} className="input-field" />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1">Phone (masked &amp; hashed)</label>
-                  <input
-                    value={citizenPhone}
-                    onChange={(e) => setCitizenPhone(e.target.value)}
-                    placeholder="+91 98..."
-                    className="input-field"
-                  />
+                  <label className="block text-xs font-medium text-ink-700 mb-1">Phone (hashed &amp; masked)</label>
+                  <input value={citizenPhone} onChange={(e) => setCitizenPhone(e.target.value)} placeholder="+91 98..." className="input-field" />
                 </div>
               </div>
 
               {formError && (
-                <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
-                  {formError}
-                </div>
+                <div className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-900">{formError}</div>
               )}
 
-              <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setModalOpen(false)} className="btn-secondary">
-                  Cancel
-                </button>
-                <button type="submit" disabled={creating} className="btn-primary">
-                  {creating ? 'Submitting…' : 'Create Complaint'}
-                </button>
+              <div className="flex justify-end gap-2 pt-2 border-t border-paper-200">
+                <button type="button" onClick={() => setModalOpen(false)} className="btn-secondary">Cancel</button>
+                <button type="submit" disabled={creating} className="btn-primary">{creating ? 'Submitting…' : 'Create Complaint'}</button>
               </div>
             </form>
           </div>

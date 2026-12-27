@@ -18,7 +18,7 @@ import { apiRequest } from '@/lib/api';
 const LeafletMap = dynamic(() => import('@/components/map/LeafletMap'), {
   ssr: false,
   loading: () => (
-    <div className="h-[560px] w-full rounded-xl bg-navy-900 border border-white/[0.08] flex items-center justify-center text-sm text-slate-400">
+    <div className="h-[560px] w-full rounded-md bg-paper-200 border border-paper-300 flex items-center justify-center text-sm text-ink-500">
       Loading OpenStreetMap layer…
     </div>
   ),
@@ -65,12 +65,13 @@ export default function InteractiveMapPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-paper-300">
         <div>
-          <h1 className="text-2xl font-bold text-white">Interactive Civic Map</h1>
-          <p className="text-sm text-slate-400 mt-1">
-            Powered by Leaflet &amp; OpenStreetMap. Showing {mappedCount} geocoded reports
-            {unmappedCount > 0 ? ` (${unmappedCount} voice/web reports intentionally lack fabricated coordinates)` : ''}.
+          <div className="label-overline text-civic-600">Geographic View</div>
+          <h1 className="font-serif text-3xl font-medium text-ink-950 mt-1">Interactive Civic Map</h1>
+          <p className="text-sm text-ink-600 mt-1">
+            Leaflet &amp; OpenStreetMap · {mappedCount} geocoded reports
+            {unmappedCount > 0 ? ` (${unmappedCount} voice/web reports intentionally have no fabricated GPS)` : ''}.
           </p>
         </div>
         <button
@@ -79,77 +80,52 @@ export default function InteractiveMapPage() {
           className={showClusters ? 'btn-primary text-xs py-1.5' : 'btn-secondary text-xs py-1.5'}
         >
           <Layers className="h-3.5 w-3.5" />
-          Cluster Zones: {showClusters ? 'ON' : 'OFF'}
+          Cluster Rings: {showClusters ? 'ON' : 'OFF'}
         </button>
       </div>
 
-      <DemoNoticeBanner message="Sample map markers are clearly labelled DEMO LOC. CivicPulse never invents GPS coordinates for real voice complaints lacking verified geocoding." />
+      <DemoNoticeBanner message="Sample map markers are labelled DEMO LOC. Real voice complaints never receive invented coordinates." />
 
-      {/* Filters */}
       <div className="surface-card p-4 grid gap-3 sm:grid-cols-3">
         <div>
-          <label className="block text-[11px] uppercase tracking-wider text-slate-500 mb-1">City / Region</label>
-          <select
-            value={cityFilter}
-            onChange={(e) => setCityFilter(e.target.value)}
-            className="input-field py-2 text-xs"
-          >
+          <label className="block label-overline mb-1">City / Region</label>
+          <select value={cityFilter} onChange={(e) => setCityFilter(e.target.value)} className="input-field py-2 text-xs">
             <option value="">All Configured Cities</option>
             {cities.map((city) => (
-              <option key={city.id} value={city.id}>
-                {city.name}, {city.stateRegion}
-              </option>
+              <option key={city.id} value={city.id}>{city.name}, {city.stateRegion}</option>
             ))}
           </select>
         </div>
         <div>
-          <label className="block text-[11px] uppercase tracking-wider text-slate-500 mb-1">Category</label>
-          <select
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-            className="input-field py-2 text-xs"
-          >
+          <label className="block label-overline mb-1">Category</label>
+          <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className="input-field py-2 text-xs">
             <option value="">All Categories</option>
             {COMPLAINT_CATEGORIES.map((cat) => (
-              <option key={cat} value={cat}>
-                {CATEGORY_META[cat].label}
-              </option>
+              <option key={cat} value={cat}>{CATEGORY_META[cat].label}</option>
             ))}
           </select>
         </div>
         <div>
-          <label className="block text-[11px] uppercase tracking-wider text-slate-500 mb-1">Status</label>
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="input-field py-2 text-xs"
-          >
+          <label className="block label-overline mb-1">Status</label>
+          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="input-field py-2 text-xs">
             <option value="">All Statuses</option>
             {COMPLAINT_STATUSES.map((st) => (
-              <option key={st} value={st}>
-                {STATUS_META[st].label}
-              </option>
+              <option key={st} value={st}>{STATUS_META[st].label}</option>
             ))}
           </select>
         </div>
       </div>
 
-      {/* Map + Legend */}
       <div className="grid gap-5 lg:grid-cols-12">
         <div className="lg:col-span-9 surface-card p-2">
           {!loading && (
-            <LeafletMap
-              complaints={filtered}
-              center={center}
-              zoom={zoom}
-              showClusters={showClusters}
-            />
+            <LeafletMap complaints={filtered} center={center} zoom={zoom} showClusters={showClusters} />
           )}
         </div>
         <div className="lg:col-span-3 surface-card p-4 space-y-4">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-300">
-            <MapPin className="h-3.5 w-3.5 text-cyan-400" />
-            Map Legend
+          <div className="flex items-center gap-2 label-overline">
+            <MapPin className="h-3.5 w-3.5 text-civic-600" />
+            Legend
           </div>
           <div className="space-y-2">
             {COMPLAINT_CATEGORIES.map((cat) => {
@@ -157,20 +133,17 @@ export default function InteractiveMapPage() {
               const count = filtered.filter((c) => c.category === cat && c.latitude !== null).length;
               return (
                 <div key={cat} className="flex items-center justify-between text-xs">
-                  <span className="flex items-center gap-2 text-slate-300">
-                    <span
-                      className="h-2.5 w-2.5 rounded-full"
-                      style={{ backgroundColor: meta.color, boxShadow: `0 0 8px ${meta.color}80` }}
-                    />
+                  <span className="flex items-center gap-2 text-ink-700">
+                    <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: meta.color }} />
                     {meta.label}
                   </span>
-                  <span className="font-mono text-slate-500">{count}</span>
+                  <span className="font-mono text-ink-500">{count}</span>
                 </div>
               );
             })}
           </div>
-          <div className="pt-3 border-t border-white/[0.07] text-[11px] text-slate-400 leading-relaxed">
-            Dashed rings indicate 2+ complaints of the same category located within ~1 km of each other.
+          <div className="pt-3 border-t border-paper-200 text-[11px] text-ink-500 leading-relaxed">
+            Dashed rings highlight 2+ complaints of the same category located within ~1 km.
           </div>
         </div>
       </div>

@@ -26,14 +26,10 @@ export default function LeafletMap({
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
-    const map = L.map(containerRef.current, {
-      center,
-      zoom,
-      scrollWheelZoom: true,
-    });
+    const map = L.map(containerRef.current, { center, zoom, scrollWheelZoom: true });
 
-    // Free OpenStreetMap dark-friendly CartoDB Dark Matter tiles (₹0 cost, proper attribution)
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    // Clean light architectural OpenStreetMap tiles (CartoDB Positron, ₹0 cost)
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
       attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
       maxZoom: 19,
     }).addTo(map);
@@ -62,7 +58,6 @@ export default function LeafletMap({
 
     const geoItems = complaints.filter((c) => c.latitude !== null && c.longitude !== null);
 
-    // Simple visual clustering rings when 2+ reports fall in the same ~1km grid cell
     if (showClusters) {
       const cells = new Map<string, Complaint[]>();
       for (const c of geoItems) {
@@ -81,7 +76,7 @@ export default function LeafletMap({
             color,
             weight: 1.5,
             fillColor: color,
-            fillOpacity: 0.14,
+            fillOpacity: 0.12,
             dashArray: '4 4',
           })
             .bindTooltip(`${list.length} clustered reports · ${CATEGORY_META[list[0].category].label}`)
@@ -95,24 +90,24 @@ export default function LeafletMap({
       const st = STATUS_META[c.status];
       const markerIcon = L.divIcon({
         className: 'civicpulse-marker',
-        html: `<div style="width:16px;height:16px;border-radius:9999px;background:${cat.color};border:2.5px solid #040814;box-shadow:0 0 12px ${cat.color};"></div>`,
-        iconSize: [16, 16],
-        iconAnchor: [8, 8],
+        html: `<div style="width:14px;height:14px;border-radius:9999px;background:${cat.color};border:2.5px solid #ffffff;box-shadow:0 1px 6px rgba(15,20,25,0.4);"></div>`,
+        iconSize: [14, 14],
+        iconAnchor: [7, 7],
       });
 
       const popupHtml = `
-        <div style="min-width:210px;font-size:12px;line-height:1.45;">
+        <div style="min-width:210px;font-size:12px;line-height:1.45;color:#0f1419;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;">
-            <span style="font-family:monospace;font-size:11px;color:#22d3ee;">${c.ticketId}</span>
-            ${c.isDemo ? '<span style="font-size:9px;border:1px solid rgba(255,255,255,0.2);padding:1px 4px;border-radius:4px;color:#94a3b8;">DEMO LOC</span>' : ''}
+            <span style="font-family:monospace;font-size:11px;color:#1b4d89;font-weight:600;">${c.ticketId}</span>
+            ${c.isDemo ? '<span style="font-size:9px;border:1px solid #dddad0;background:#f5f4f0;padding:1px 4px;border-radius:3px;color:#556070;">DEMO LOC</span>' : ''}
           </div>
-          <div style="font-weight:600;color:#fff;margin-bottom:4px;">${c.title.replace(/</g, '&lt;')}</div>
-          <div style="color:#94a3b8;font-size:11px;margin-bottom:6px;">${c.locationText.replace(/</g, '&lt;')}</div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
-            <span style="background:${cat.color}26;color:${cat.color};padding:1px 7px;border-radius:999px;font-size:10px;font-weight:600;">${cat.label}</span>
-            <span style="background:${st.color}26;color:${st.color};padding:1px 7px;border-radius:999px;font-size:10px;font-weight:600;">${st.label}</span>
+          <div style="font-weight:600;color:#0f1419;margin-bottom:3px;">${c.title.replace(/</g, '&lt;')}</div>
+          <div style="color:#556070;font-size:11px;margin-bottom:6px;">${c.locationText.replace(/</g, '&lt;')}</div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px;">
+            <span style="background:${cat.color}1a;color:${cat.color};padding:1px 6px;border-radius:3px;font-size:10px;font-weight:600;">${cat.label}</span>
+            <span style="background:${st.color}1a;color:${st.color};padding:1px 6px;border-radius:3px;font-size:10px;font-weight:600;">${st.label}</span>
           </div>
-          <a href="/dashboard/complaints/${c.id}" style="color:#38bdf8;font-size:11px;font-weight:600;text-decoration:none;">Inspect ticket →</a>
+          <a href="/dashboard/complaints/${c.id}" style="color:#1b4d89;font-size:11px;font-weight:600;text-decoration:none;">Inspect ticket →</a>
         </div>
       `;
 
@@ -122,5 +117,5 @@ export default function LeafletMap({
     }
   }, [complaints, showClusters]);
 
-  return <div ref={containerRef} className={`${heightClass} w-full rounded-xl overflow-hidden z-0`} />;
+  return <div ref={containerRef} className={`${heightClass} w-full rounded-md overflow-hidden z-0`} />;
 }

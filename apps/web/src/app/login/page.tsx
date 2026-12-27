@@ -43,24 +43,23 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-navy-950 flex items-center justify-center p-4 relative overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 bg-radial-grid opacity-35" />
-      <div className="w-full max-w-md relative z-10">
-        <div className="flex justify-center mb-8">
+    <div className="min-h-screen bg-paper-100 flex items-center justify-center p-4">
+      <div className="w-full max-w-md">
+        <div className="flex justify-center mb-7">
           <BrandLogo subtitle />
         </div>
 
-        <div className="glass-panel rounded-2xl p-7">
+        <div className="surface-card p-7">
           <div className="mb-6">
-            <h1 className="text-xl font-bold text-white">Sign in to CivicPulse</h1>
-            <p className="text-xs text-slate-400 mt-1">
-              Manage civic complaints, departments, AI insights, and voice call logs.
+            <h1 className="font-serif text-2xl font-medium text-ink-950">Sign in to operations</h1>
+            <p className="text-xs text-ink-500 mt-1">
+              Manage civic complaints, departments, map clusters, and voice call logs.
             </p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5">Email address</label>
+              <label className="block text-xs font-medium text-ink-700 mb-1.5">Email address</label>
               <input
                 type="email"
                 required
@@ -71,7 +70,7 @@ export default function LoginPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5">Password</label>
+              <label className="block text-xs font-medium text-ink-700 mb-1.5">Password</label>
               <input
                 type="password"
                 required
@@ -83,7 +82,7 @@ export default function LoginPage() {
             </div>
 
             {error && (
-              <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+              <div className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-900">
                 {error}
               </div>
             )}
@@ -95,17 +94,15 @@ export default function LoginPage() {
           </form>
 
           <div className="my-5 flex items-center gap-3">
-            <div className="h-px flex-1 bg-white/[0.08]" />
-            <span className="text-[11px] uppercase tracking-wider text-slate-500">Local Demo Mode</span>
-            <div className="h-px flex-1 bg-white/[0.08]" />
+            <div className="h-px flex-1 bg-paper-300" />
+            <span className="text-[10px] font-mono uppercase tracking-wider text-ink-500">Local Demo Mode</span>
+            <div className="h-px flex-1 bg-paper-300" />
           </div>
 
-          <div className="rounded-xl border border-cyan-500/20 bg-cyan-500/5 p-3.5 space-y-2.5">
-            <div className="flex items-start gap-2 text-[11px] text-cyan-200">
-              <ShieldCheck className="h-4 w-4 shrink-0 text-cyan-400 mt-0.5" />
-              <span>
-                Clearly labelled local demo access for hackathon evaluation (no paid Supabase keys required).
-              </span>
+          <div className="rounded-md border border-paper-300 bg-paper-50 p-3.5 space-y-2.5">
+            <div className="flex items-start gap-2 text-[11px] text-ink-600">
+              <ShieldCheck className="h-4 w-4 shrink-0 text-civic-600 mt-0.5" />
+              <span>Clearly labelled local demo access for evaluation (no Supabase keys needed).</span>
             </div>
             <div className="grid grid-cols-2 gap-2">
               <button
@@ -128,9 +125,9 @@ export default function LoginPage() {
             </div>
           </div>
 
-          <p className="mt-5 text-center text-xs text-slate-400">
+          <p className="mt-5 text-center text-xs text-ink-500">
             Need an account?{' '}
-            <Link href="/register" className="text-cyan-400 hover:text-cyan-300 font-medium">
+            <Link href="/register" className="text-civic-600 hover:underline font-medium">
               Register
             </Link>
           </p>

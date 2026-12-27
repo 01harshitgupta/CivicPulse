@@ -56,15 +56,15 @@ export default function DashboardOverviewPage() {
 
   if (loading) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-5">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           {[...Array(5)].map((_, i) => (
-            <div key={i} className="surface-card h-28 animate-pulse bg-navy-900/60" />
+            <div key={i} className="surface-card h-24 animate-pulse bg-paper-200/70" />
           ))}
         </div>
         <div className="grid gap-5 lg:grid-cols-3">
-          <div className="surface-card lg:col-span-2 h-80 animate-pulse bg-navy-900/60" />
-          <div className="surface-card h-80 animate-pulse bg-navy-900/60" />
+          <div className="surface-card lg:col-span-2 h-80 animate-pulse bg-paper-200/70" />
+          <div className="surface-card h-80 animate-pulse bg-paper-200/70" />
         </div>
       </div>
     );
@@ -72,36 +72,34 @@ export default function DashboardOverviewPage() {
 
   if (error || !overview) {
     return (
-      <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-6 text-sm text-rose-200">
+      <div className="rounded-md border border-red-300 bg-red-50 p-5 text-sm text-red-900">
         {error || 'Unable to load dashboard analytics.'}
       </div>
     );
   }
 
   const kpis = [
-    { label: 'Total Complaints', value: overview.totalComplaints, icon: Inbox, accent: 'text-blue-400' },
-    { label: 'Pending Review', value: overview.pendingComplaints, icon: Clock, accent: 'text-sky-400' },
-    { label: 'In Progress', value: overview.inProgressComplaints, icon: Flame, accent: 'text-amber-400' },
-    { label: 'Resolved', value: overview.resolvedComplaints, icon: CheckCircle2, accent: 'text-emerald-400' },
-    { label: 'Urgent (High/Crit)', value: overview.urgentComplaints, icon: AlertTriangle, accent: 'text-rose-400' },
+    { label: 'Total Complaints', value: overview.totalComplaints, icon: Inbox, color: 'text-ink-600' },
+    { label: 'Pending Review', value: overview.pendingComplaints, icon: Clock, color: 'text-sky-700' },
+    { label: 'In Progress', value: overview.inProgressComplaints, icon: Flame, color: 'text-amber-700' },
+    { label: 'Resolved', value: overview.resolvedComplaints, icon: CheckCircle2, color: 'text-emerald-700' },
+    { label: 'Urgent (High/Crit)', value: overview.urgentComplaints, icon: AlertTriangle, color: 'text-red-700' },
   ];
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-paper-300">
         <div>
-          <h1 className="text-2xl font-bold text-white">Operations Overview</h1>
-          <p className="text-sm text-slate-400 mt-1">
-            Real-time aggregation across voice intake, AI routing, and municipal department status.
-          </p>
+          <div className="label-overline text-civic-600">Operations Overview</div>
+          <h1 className="font-serif text-3xl font-medium text-ink-950 mt-1">Dispatch Summary</h1>
         </div>
         <div className="flex items-center gap-2">
           <Link href="/voice-demo" className="btn-secondary text-xs py-1.5">
-            <PhoneCall className="h-3.5 w-3.5 text-cyan-400" />
+            <PhoneCall className="h-3.5 w-3.5 text-civic-600" />
             Simulate Call
           </Link>
           <Link href="/dashboard/complaints" className="btn-primary text-xs py-1.5">
-            Manage Complaints
+            Complaint Queue
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
@@ -109,22 +107,24 @@ export default function DashboardOverviewPage() {
 
       {overview.isDemoData && <DemoNoticeBanner message={overview.dataModeLabel} />}
 
-      {/* KPI Grid */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      {/* KPI Strip */}
+      <div className="grid gap-px bg-paper-300 border border-paper-300 rounded-lg overflow-hidden sm:grid-cols-2 lg:grid-cols-5">
         {kpis.map((k) => {
           const Icon = k.icon;
           return (
-            <div key={k.label} className="surface-card p-5 flex flex-col justify-between">
+            <div key={k.label} className="bg-white p-5">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-slate-400">{k.label}</span>
-                <Icon className={`h-4 w-4 ${k.accent}`} />
+                <span className="text-xs font-medium text-ink-500">{k.label}</span>
+                <Icon className={`h-4 w-4 ${k.color}`} />
               </div>
               <div className="mt-3 flex items-baseline justify-between">
-                <span className="text-3xl font-bold tracking-tight text-white tabular-nums">
+                <span className="text-3xl font-semibold tracking-tight text-ink-950 tabular-nums font-mono">
                   {k.value}
                 </span>
                 {k.label === 'Resolved' && (
-                  <span className="text-xs font-mono text-emerald-400">{overview.resolutionRate}%</span>
+                  <span className="text-xs font-mono text-emerald-700 font-medium">
+                    {overview.resolutionRate}%
+                  </span>
                 )}
               </div>
             </div>
@@ -132,62 +132,59 @@ export default function DashboardOverviewPage() {
         })}
       </div>
 
-      {/* Charts Row */}
+      {/* Charts */}
       <div className="grid gap-5 lg:grid-cols-3">
-        {/* Trend Area Chart */}
         <div className="surface-card p-5 lg:col-span-2">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h2 className="text-sm font-semibold text-white">Complaint Trends (Last 14 Days)</h2>
-              <p className="text-xs text-slate-500">Grouped by creation date from stored records</p>
-            </div>
+          <div className="mb-4">
+            <h2 className="text-sm font-semibold text-ink-950">Complaint Volume (Last 14 Days)</h2>
+            <p className="text-xs text-ink-500">Aggregated directly from stored complaint timestamps</p>
           </div>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={trends}>
                 <defs>
-                  <linearGradient id="gradRep" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#38bdf8" stopOpacity={0.35} />
-                    <stop offset="95%" stopColor="#38bdf8" stopOpacity={0} />
+                  <linearGradient id="gradCivic" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#1b4d89" stopOpacity={0.18} />
+                    <stop offset="95%" stopColor="#1b4d89" stopOpacity={0} />
                   </linearGradient>
-                  <linearGradient id="gradRes" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#10b981" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
+                  <linearGradient id="gradResolved" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#047857" stopOpacity={0.16} />
+                    <stop offset="95%" stopColor="#047857" stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid stroke="rgba(148,163,184,0.08)" vertical={false} />
+                <CartesianGrid stroke="#e5e3db" vertical={false} />
                 <XAxis
                   dataKey="date"
-                  tick={{ fill: '#64748b', fontSize: 11 }}
+                  tick={{ fill: '#6e7888', fontSize: 11 }}
                   tickFormatter={(d) => String(d).slice(5)}
                   axisLine={false}
                   tickLine={false}
                 />
                 <YAxis
                   allowDecimals={false}
-                  tick={{ fill: '#64748b', fontSize: 11 }}
+                  tick={{ fill: '#6e7888', fontSize: 11 }}
                   axisLine={false}
                   tickLine={false}
                 />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: '#0b142c',
-                    borderColor: 'rgba(255,255,255,0.12)',
-                    borderRadius: 10,
+                    backgroundColor: '#ffffff',
+                    borderColor: '#dddad0',
+                    borderRadius: 6,
                     fontSize: 12,
+                    color: '#0f1419',
                   }}
                 />
-                <Area type="monotone" dataKey="reported" name="Reported" stroke="#38bdf8" strokeWidth={2} fill="url(#gradRep)" />
-                <Area type="monotone" dataKey="resolved" name="Resolved" stroke="#10b981" strokeWidth={2} fill="url(#gradRes)" />
+                <Area type="monotone" dataKey="reported" name="Reported" stroke="#1b4d89" strokeWidth={2} fill="url(#gradCivic)" />
+                <Area type="monotone" dataKey="resolved" name="Resolved" stroke="#047857" strokeWidth={2} fill="url(#gradResolved)" />
               </AreaChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        {/* Category Distribution Pie */}
         <div className="surface-card p-5">
-          <h2 className="text-sm font-semibold text-white">Category Distribution</h2>
-          <p className="text-xs text-slate-500 mb-3">Share of active &amp; historical tickets</p>
+          <h2 className="text-sm font-semibold text-ink-950">Category Share</h2>
+          <p className="text-xs text-ink-500 mb-3">Distribution across all tickets</p>
           <div className="h-44">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
@@ -197,17 +194,17 @@ export default function DashboardOverviewPage() {
                   nameKey="label"
                   innerRadius={44}
                   outerRadius={70}
-                  paddingAngle={3}
+                  paddingAngle={2}
                 >
                   {categories.map((entry) => (
-                    <Cell key={entry.category} fill={entry.color} stroke="transparent" />
+                    <Cell key={entry.category} fill={entry.color} stroke="#ffffff" strokeWidth={2} />
                   ))}
                 </Pie>
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: '#0b142c',
-                    borderColor: 'rgba(255,255,255,0.12)',
-                    borderRadius: 10,
+                    backgroundColor: '#ffffff',
+                    borderColor: '#dddad0',
+                    borderRadius: 6,
                     fontSize: 12,
                   }}
                 />
@@ -217,11 +214,11 @@ export default function DashboardOverviewPage() {
           <div className="mt-2 space-y-1.5">
             {categories.slice(0, 5).map((cat) => (
               <div key={cat.category} className="flex items-center justify-between text-xs">
-                <span className="flex items-center gap-2 text-slate-300 truncate">
-                  <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: cat.color }} />
+                <span className="flex items-center gap-2 text-ink-700 truncate">
+                  <span className="h-2 w-2 rounded-sm shrink-0" style={{ backgroundColor: cat.color }} />
                   {cat.label}
                 </span>
-                <span className="font-mono text-slate-400">
+                <span className="font-mono text-ink-500">
                   {cat.count} ({cat.percentage}%)
                 </span>
               </div>
@@ -230,38 +227,38 @@ export default function DashboardOverviewPage() {
         </div>
       </div>
 
-      {/* Bottom Row: Recent Complaints + Hotspots */}
+      {/* Bottom Row */}
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="surface-card lg:col-span-2 overflow-hidden">
-          <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.07]">
-            <h2 className="text-sm font-semibold text-white">Recent Complaints</h2>
-            <Link href="/dashboard/complaints" className="text-xs text-cyan-400 hover:text-cyan-300">
-              View all →
+          <div className="flex items-center justify-between px-5 py-3.5 border-b border-paper-300 bg-paper-50">
+            <h2 className="text-sm font-semibold text-ink-950">Recent Complaints</h2>
+            <Link href="/dashboard/complaints" className="text-xs font-medium text-civic-600 hover:underline">
+              View queue →
             </Link>
           </div>
-          <div className="divide-y divide-white/[0.06]">
+          <div className="divide-y divide-paper-200">
             {overview.recentComplaints.map((c) => (
               <Link
                 key={c.id}
                 href={`/dashboard/complaints/${c.id}`}
-                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-5 py-3.5 hover:bg-white/[0.03] transition"
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-5 py-3.5 hover:bg-paper-50 transition"
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-mono text-[11px] text-cyan-400">{c.ticketId}</span>
+                    <span className="font-mono text-[11px] font-medium text-civic-700">{c.ticketId}</span>
                     <PriorityBadge priority={c.priority} />
                     {c.isDemo && (
-                      <span className="text-[10px] font-mono text-slate-500 border border-white/[0.08] rounded px-1.5 py-0.5">
+                      <span className="text-[9.5px] font-mono text-ink-500 border border-paper-300 bg-paper-100 rounded-sm px-1.5 py-0.5">
                         DEMO
                       </span>
                     )}
                   </div>
-                  <div className="text-sm font-medium text-white truncate mt-1">{c.title}</div>
-                  <div className="text-xs text-slate-500 truncate mt-0.5">{c.locationText}</div>
+                  <div className="text-sm font-medium text-ink-950 truncate mt-1">{c.title}</div>
+                  <div className="text-xs text-ink-500 truncate mt-0.5">{c.locationText}</div>
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
                   <StatusBadge status={c.status} />
-                  <span className="text-[11px] text-slate-500 w-16 text-right">
+                  <span className="text-[11px] font-mono text-ink-400 w-16 text-right">
                     {formatRelativeDate(c.createdAt)}
                   </span>
                 </div>
@@ -272,20 +269,20 @@ export default function DashboardOverviewPage() {
 
         <div className="surface-card p-5">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-semibold text-white">Geographic Hotspots</h2>
-            <Link href="/dashboard/map" className="text-xs text-cyan-400 hover:text-cyan-300">
+            <h2 className="text-sm font-semibold text-ink-950">Hotspot Areas</h2>
+            <Link href="/dashboard/map" className="text-xs font-medium text-civic-600 hover:underline">
               Open map →
             </Link>
           </div>
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             {hotspots.map((h, i) => (
               <div
                 key={`${h.areaLabel}-${i}`}
-                className="rounded-lg border border-white/[0.07] bg-navy-950/60 p-3 flex items-start justify-between gap-2"
+                className="rounded-md border border-paper-200 bg-paper-50 p-3 flex items-start justify-between gap-2"
               >
                 <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 text-xs font-medium text-white truncate">
-                    <MapPin className="h-3.5 w-3.5 text-cyan-400 shrink-0" />
+                  <div className="flex items-center gap-1.5 text-xs font-medium text-ink-900 truncate">
+                    <MapPin className="h-3.5 w-3.5 text-civic-600 shrink-0" />
                     <span className="truncate">{h.areaLabel}</span>
                   </div>
                   <div className="mt-1.5">
@@ -293,8 +290,8 @@ export default function DashboardOverviewPage() {
                   </div>
                 </div>
                 <div className="text-right shrink-0">
-                  <div className="text-sm font-bold font-mono text-white">{h.count}</div>
-                  <div className="text-[10px] text-slate-500">
+                  <div className="text-sm font-semibold font-mono text-ink-950">{h.count}</div>
+                  <div className="text-[10px] text-ink-500">
                     {h.urgentCount > 0 ? `${h.urgentCount} urgent` : 'normal'}
                   </div>
                 </div>
