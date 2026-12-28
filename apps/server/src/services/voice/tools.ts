@@ -20,6 +20,19 @@ import {
   runDeterministicAnalysis,
 } from '../ai/deterministic.js';
 
+export const APPROVED_AI_TOOL_NAMES = [
+  'create_complaint',
+  'get_complaint',
+  'search_similar_complaints',
+  'get_department',
+  'assign_department',
+  'update_complaint_status',
+] as const;
+
+export type ApprovedAiToolName = (typeof APPROVED_AI_TOOL_NAMES)[number];
+
+const APPROVED_TOOL_SET = new Set<string>(APPROVED_AI_TOOL_NAMES);
+
 export interface VoiceToolContext {
   repo: CivicPulseRepository;
   organizationId: string;
@@ -36,13 +49,7 @@ export interface VoiceToolExecutionResult {
 
 export async function executeVoiceTool(
   ctx: VoiceToolContext,
-  toolName:
-    | 'create_complaint'
-    | 'get_complaint'
-    | 'search_similar_complaints'
-    | 'get_department'
-    | 'assign_department'
-    | 'update_complaint_status',
+  toolName: string,
   rawArgs: Record<string, unknown>
 ): Promise<VoiceToolExecutionResult> {
   const started = Date.now();
@@ -51,7 +58,10 @@ export async function executeVoiceTool(
   let ok = true;
 
   try {
-    switch (toolName) {
+    if (!APPROVED_TOOL_SET.has(toolName)) {
+      ok = false;
+      result = { error: `Unauthorized tool execution blocked: "${toolName}" is not in the approved AI tool allowlist.` };
+    } else switch (toolName as ApprovedAiToolName) {
       case 'get_department': {
         const args = voiceToolGetDepartmentSchema.parse(rawArgs);
         const depts = await ctx.repo.listDepartments(ctx.organizationId);

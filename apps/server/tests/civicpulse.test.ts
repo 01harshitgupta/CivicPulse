@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
+import { env } from '../src/config/env.js';
 import { LocalJsonRepository } from '../src/db/local-repo.js';
 import { setRepository } from '../src/db/index.js';
 import {
@@ -19,6 +20,7 @@ let adminToken: string;
 let operatorToken: string;
 
 beforeEach(async () => {
+  env.AI_PROVIDER = 'deterministic';
   repo = new LocalJsonRepository({ persist: false });
   await repo.init();
   setRepository(repo);

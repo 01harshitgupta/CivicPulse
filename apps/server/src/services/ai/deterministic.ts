@@ -29,6 +29,37 @@ export interface DeterministicClassification {
   recommendedDepartmentCode: string;
 }
 
+const ASCII_WORD_RE = /^[\x00-\x7F]+$/;
+
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Matches ASCII/Latin keywords using word boundaries so e.g. "nal" does not match "signal"
+ * and "bin" does not match "combined", while preserving substring matching for Devanagari
+ * scripts where JavaScript \b boundaries do not apply reliably.
+ */
+function matchesKeyword(lowerText: string, keyword: string): boolean {
+  const kw = keyword.toLowerCase();
+  if (!kw) return false;
+  if (ASCII_WORD_RE.test(kw)) {
+    const pattern = new RegExp(`\\b${escapeRegex(kw)}\\b`, 'i');
+    if (pattern.test(lowerText)) return true;
+    // Allow simple plural or verb suffix for single words >= 4 chars (e.g. pothole -> potholes, flood -> flooded)
+    if (!kw.includes(' ') && kw.length >= 4) {
+      return new RegExp(`\\b${escapeRegex(kw)}(?:s|es|ed|ing)\\b`, 'i').test(lowerText);
+    }
+    return false;
+  }
+  // Short Devanagari single words (e.g. "जल", "नल", "आग") need token boundaries
+  // so "जल" (water) does not match "जलती" (lit/glowing) in "बत्ती नहीं जलती".
+  if (!kw.includes(' ') && kw.length <= 2) {
+    return new RegExp(`(?:^|[\\s,।.!?;:\\-()"'])${escapeRegex(kw)}(?:$|[\\s,।.!?;:\\-()"'])`).test(lowerText);
+  }
+  return lowerText.includes(kw);
+}
+
 export function detectEmergency(
   text: string,
   language: SupportedLanguage,
@@ -38,7 +69,7 @@ export function detectEmergency(
   const lower = text.toLowerCase();
   const allKeywords = [...EMERGENCY_KEYWORDS.en, ...EMERGENCY_KEYWORDS.hi];
   for (const kw of allKeywords) {
-    if (lower.includes(kw.toLowerCase())) {
+    if (matchesKeyword(lower, kw)) {
       const info = REGIONAL_EMERGENCY_NUMBERS[countryCode.toUpperCase()] ?? REGIONAL_EMERGENCY_NUMBERS.IN;
       const number = customEmergencyNumber || info.general;
       const guidance =
@@ -51,6 +82,8 @@ export function detectEmergency(
   return { isEmergency: false, matchedKeyword: null, guidance: null };
 }
 
+const GENERIC_LOCATION_KEYWORDS = new Set(['road', 'सड़क', 'रोड', 'sadak', 'street']);
+
 export function classifyCategory(text: string): { category: ComplaintCategory; confidence: number } {
   const lower = text.toLowerCase();
   let bestCategory: ComplaintCategory = 'other';
@@ -61,10 +94,16 @@ export function classifyCategory(text: string): { category: ComplaintCategory; c
     const meta = CATEGORY_META[cat];
     let score = 0;
     for (const kw of meta.keywordsEn) {
-      if (lower.includes(kw)) score += kw.includes(' ') ? 2.5 : 1.5;
+      if (matchesKeyword(lower, kw)) {
+        if (GENERIC_LOCATION_KEYWORDS.has(kw.toLowerCase())) score += 0.8;
+        else score += kw.includes(' ') ? 2.5 : 1.5;
+      }
     }
     for (const kw of meta.keywordsHi) {
-      if (lower.includes(kw.toLowerCase())) score += 2;
+      if (matchesKeyword(lower, kw)) {
+        if (GENERIC_LOCATION_KEYWORDS.has(kw.toLowerCase())) score += 0.8;
+        else score += kw.includes(' ') ? 2.5 : 2;
+      }
     }
     if (score > bestScore) {
       bestScore = score;
@@ -389,13 +428,31 @@ export function computeGeographicClusters(
 export function matchDepartmentForCategory(
   departments: Department[],
   category: ComplaintCategory,
-  fallbackCode?: string
+  preferredCode?: string
 ): Department | null {
   const active = departments.filter((d) => d.isActive);
+  if (preferredCode) {
+    const upper = preferredCode.toUpperCase();
+    // Prefer an explicitly requested department only if it is active AND handles this category
+    const preferredMatchingCat = active.find(
+      (d) => d.code.toUpperCase() === upper && d.categories.includes(category)
+    );
+    if (preferredMatchingCat) return preferredMatchingCat;
+  }
+
+  // Next, use the canonical default department for the category if active and compatible
+  const defaultCode = CATEGORY_META[category].defaultDepartmentCode.toUpperCase();
+  const byDefault = active.find(
+    (d) => d.code.toUpperCase() === defaultCode && d.categories.includes(category)
+  );
+  if (byDefault) return byDefault;
+
+  // Otherwise any active department configured to handle this category
   const byCategory = active.find((d) => d.categories.includes(category));
   if (byCategory) return byCategory;
-  if (fallbackCode) {
-    const byCode = active.find((d) => d.code.toUpperCase() === fallbackCode.toUpperCase());
+
+  if (preferredCode) {
+    const byCode = active.find((d) => d.code.toUpperCase() === preferredCode.toUpperCase());
     if (byCode) return byCode;
   }
   return active[0] ?? null;

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  APPROVED_DEPARTMENT_CODES,
   COMPLAINT_CATEGORIES,
   COMPLAINT_PRIORITIES,
   COMPLAINT_SOURCES,
@@ -156,3 +157,22 @@ export const voiceSimulateTurnSchema = z.object({
   text: z.string().trim().min(1).max(1000),
   language: z.enum(SUPPORTED_LANGUAGES).optional().default('en'),
 });
+
+// Validated structured extraction schema for LLM providers (Ollama / Gemini).
+// Explicitly excludes complaint status so an LLM can NEVER propose 'resolved' or 'rejected'.
+export const llmComplaintExtractionSchema = z.object({
+  category: z.enum(COMPLAINT_CATEGORIES),
+  description: z.string().trim().min(3).max(1500).optional(),
+  summary: z.string().trim().min(5).max(400).optional(),
+  location: z.string().trim().min(2).max(300).nullable().optional(),
+  landmark: z.string().trim().min(2).max(200).nullable().optional(),
+  urgency: z.enum(COMPLAINT_PRIORITIES).optional(),
+  departmentCode: z.enum(APPROVED_DEPARTMENT_CODES).nullable().optional(),
+  intent: z
+    .enum(['report_issue', 'check_status', 'emergency', 'greeting', 'unknown'])
+    .optional(),
+  ticketId: z.string().trim().max(40).nullable().optional(),
+  isEmergency: z.boolean().optional(),
+});
+
+export type LlmComplaintExtraction = z.infer<typeof llmComplaintExtractionSchema>;

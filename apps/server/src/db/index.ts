@@ -1,4 +1,4 @@
-import { env, isPostgresConfigured } from '../config/env.js';
+import { env, isPostgresConfigured, isPostgresSplitConfigured } from '../config/env.js';
 import { LocalJsonRepository } from './local-repo.js';
 import { PostgresRepository } from './postgres-repo.js';
 import type { CivicPulseRepository } from './repository.js';
@@ -11,7 +11,15 @@ export async function createRepository(options?: {
   filePath?: string;
 }): Promise<CivicPulseRepository> {
   if (!options?.forceLocal && isPostgresConfigured) {
-    const pgRepo = new PostgresRepository(env.DATABASE_URL);
+    const pgRepo = isPostgresSplitConfigured
+      ? new PostgresRepository({
+          host: env.DB_HOST,
+          port: env.DB_PORT,
+          database: env.DB_NAME || 'postgres',
+          user: env.DB_USER,
+          password: env.DB_PASSWORD,
+        })
+      : new PostgresRepository(env.DATABASE_URL);
     await pgRepo.init();
     return pgRepo;
   }

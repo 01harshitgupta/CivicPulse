@@ -1,6 +1,12 @@
 import {
   ALLOWED_STATUS_TRANSITIONS,
   AI_FORBIDDEN_STATUSES,
+  APPROVED_DEPARTMENT_CODES,
+  COMPLAINT_CATEGORIES,
+  COMPLAINT_PRIORITIES,
+  type ApprovedDepartmentCode,
+  type ComplaintCategory,
+  type ComplaintPriority,
   type ComplaintStatus,
 } from './constants.js';
 
@@ -113,4 +119,169 @@ export function sanitizeText(input: string): string {
   return input
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
     .trim();
+}
+
+const VALID_CATEGORY_SET = new Set<string>(COMPLAINT_CATEGORIES);
+const VALID_PRIORITY_SET = new Set<string>(COMPLAINT_PRIORITIES);
+
+const CATEGORY_ALIAS_MAP: Record<string, ComplaintCategory> = {
+  road: 'road_damage',
+  roads: 'road_damage',
+  pothole: 'road_damage',
+  potholes: 'road_damage',
+  road_issue: 'road_damage',
+  road_repair: 'road_damage',
+  asphalt: 'road_damage',
+  highway: 'road_damage',
+  sadak: 'road_damage',
+  gaddha: 'road_damage',
+  trash: 'garbage',
+  waste: 'garbage',
+  litter: 'garbage',
+  rubbish: 'garbage',
+  sanitation: 'garbage',
+  garbage_collection: 'garbage',
+  solid_waste: 'garbage',
+  kachra: 'garbage',
+  water: 'water_supply',
+  water_leak: 'water_supply',
+  water_issue: 'water_supply',
+  pipe_burst: 'water_supply',
+  no_water: 'water_supply',
+  drinking_water: 'water_supply',
+  contaminated_water: 'water_supply',
+  paani: 'water_supply',
+  pani: 'water_supply',
+  street_light: 'streetlight',
+  street_lights: 'streetlight',
+  streetlights: 'streetlight',
+  lighting: 'streetlight',
+  electricity: 'streetlight',
+  power: 'streetlight',
+  lamp: 'streetlight',
+  electric: 'streetlight',
+  bijli: 'streetlight',
+  drain: 'drainage',
+  drains: 'drainage',
+  sewer: 'drainage',
+  sewage: 'drainage',
+  manhole: 'drainage',
+  gutter: 'drainage',
+  drainage_and_sanitation: 'drainage',
+  nali: 'drainage',
+  naali: 'drainage',
+  flood: 'flooding',
+  waterlogging: 'flooding',
+  water_logging: 'flooding',
+  inundation: 'flooding',
+  baadh: 'flooding',
+  public_infrastructure: 'infrastructure',
+  public_infrastructure_damage: 'infrastructure',
+  footpath: 'infrastructure',
+  sidewalk: 'infrastructure',
+  bridge: 'infrastructure',
+  traffic_signal: 'infrastructure',
+  bus_stop: 'infrastructure',
+  park: 'infrastructure',
+  misc: 'other',
+  miscellaneous: 'other',
+  general: 'other',
+  unknown: 'other',
+};
+
+/**
+ * Normalizes any raw LLM category label into the exact PostgreSQL complaint_category enum.
+ * Returns null if the value is empty or unmappable (never emits an invalid enum).
+ */
+export function normalizeComplaintCategory(raw: unknown): ComplaintCategory | null {
+  if (typeof raw !== 'string') return null;
+  const cleaned = raw
+    .trim()
+    .toLowerCase()
+    .replace(/[\s&/-]+/g, '_')
+    .replace(/[^a-z0-9_]/g, '')
+    .replace(/_+/g, '_')
+    .replace(/^_|_$/g, '');
+  if (!cleaned) return null;
+  if (VALID_CATEGORY_SET.has(cleaned)) return cleaned as ComplaintCategory;
+  if (CATEGORY_ALIAS_MAP[cleaned]) return CATEGORY_ALIAS_MAP[cleaned];
+
+  // Substring fallback for verbose LLM labels like "road_damage_and_potholes" or "broken_streetlight"
+  if (/pothole|road|asphalt|sadak|gaddha/.test(cleaned)) return 'road_damage';
+  if (/garbage|trash|waste|litter|kachra|kuda/.test(cleaned)) return 'garbage';
+  if (/water_supply|pipe|tap|drinking_water|paani|pani/.test(cleaned)) return 'water_supply';
+  if (/street_?light|lamp|bijli|electricity|lighting/.test(cleaned)) return 'streetlight';
+  if (/drain|sewer|sewage|manhole|gutter|naali|nali/.test(cleaned)) return 'drainage';
+  if (/flood|waterlog|submerg|baadh/.test(cleaned)) return 'flooding';
+  if (/infra|footpath|sidewalk|bridge|bus_stop|signal|park/.test(cleaned)) return 'infrastructure';
+  if (/other|general|misc|unknown/.test(cleaned)) return 'other';
+
+  return null;
+}
+
+const PRIORITY_ALIAS_MAP: Record<string, ComplaintPriority> = {
+  minor: 'low',
+  normal: 'medium',
+  moderate: 'medium',
+  urgent: 'high',
+  important: 'high',
+  severe: 'critical',
+  emergency: 'critical',
+  extreme: 'critical',
+  p0: 'critical',
+  p1: 'high',
+  p2: 'medium',
+  p3: 'low',
+};
+
+/**
+ * Normalizes any raw LLM urgency/priority label into the exact complaint_priority enum.
+ */
+export function normalizeComplaintPriority(raw: unknown): ComplaintPriority | null {
+  if (typeof raw !== 'string') return null;
+  const cleaned = raw.trim().toLowerCase();
+  if (VALID_PRIORITY_SET.has(cleaned)) return cleaned as ComplaintPriority;
+  return PRIORITY_ALIAS_MAP[cleaned] ?? null;
+}
+
+const DEPARTMENT_ALIAS_MAP: Record<string, string> = {
+  PWD: 'PUBLIC_WORKS',
+  PUBLIC_WORKS: 'PUBLIC_WORKS',
+  ROADS: 'PUBLIC_WORKS',
+  WASTE: 'WASTE_MGMT',
+  WASTE_MGMT: 'WASTE_MGMT',
+  WASTE_MANAGEMENT: 'WASTE_MGMT',
+  SANITATION: 'WASTE_MGMT',
+  WATER: 'WATER_SUPPLY',
+  WATER_SUPPLY: 'WATER_SUPPLY',
+  ELECTRIC: 'ELECTRICITY',
+  ELECTRICITY: 'ELECTRICITY',
+  LIGHTING: 'ELECTRICITY',
+  POWER: 'ELECTRICITY',
+  DRAIN: 'DRAINAGE',
+  DRAINAGE: 'DRAINAGE',
+  DRAINAGE_SANITATION: 'DRAINAGE',
+  DRAINAGE_AND_SANITATION: 'DRAINAGE',
+  SEWER: 'DRAINAGE',
+  TRANSPORT: 'TRANSPORT',
+  TRANSPORTATION: 'TRANSPORT',
+};
+
+const APPROVED_DEPT_SET = new Set<string>(APPROVED_DEPARTMENT_CODES);
+
+export function normalizeDepartmentCode(raw: unknown): ApprovedDepartmentCode | null {
+  if (typeof raw !== 'string') return null;
+  const cleaned = raw
+    .trim()
+    .toUpperCase()
+    .replace(/[\s&/-]+/g, '_')
+    .replace(/[^A-Z0-9_]/g, '')
+    .replace(/_+/g, '_')
+    .replace(/^_|_$/g, '');
+  if (!cleaned) return null;
+  if (DEPARTMENT_ALIAS_MAP[cleaned]) {
+    const mapped = DEPARTMENT_ALIAS_MAP[cleaned];
+    return APPROVED_DEPT_SET.has(mapped) ? (mapped as ApprovedDepartmentCode) : null;
+  }
+  return APPROVED_DEPT_SET.has(cleaned) ? (cleaned as ApprovedDepartmentCode) : null;
 }

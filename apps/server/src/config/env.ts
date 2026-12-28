@@ -20,6 +20,11 @@ const envSchema = z.object({
     .default('true'),
 
   DATABASE_URL: z.string().optional().default(''),
+  DB_HOST: z.string().optional().default(''),
+  DB_PORT: z.coerce.number().int().min(1).max(65535).default(5432),
+  DB_NAME: z.string().optional().default('postgres'),
+  DB_USER: z.string().optional().default(''),
+  DB_PASSWORD: z.string().optional().default(''),
   SUPABASE_URL: z.string().optional().default(''),
   SUPABASE_ANON_KEY: z.string().optional().default(''),
   SUPABASE_SERVICE_ROLE_KEY: z.string().optional().default(''),
@@ -39,7 +44,8 @@ const envSchema = z.object({
   GEMINI_API_KEY: z.string().optional().default(''),
   GEMINI_MODEL: z.string().default('gemini-2.0-flash'),
   OLLAMA_BASE_URL: z.string().default('http://localhost:11434'),
-  OLLAMA_MODEL: z.string().default('llama3.2'),
+  OLLAMA_MODEL: z.string().default('qwen2.5:3b-instruct'),
+  OLLAMA_TIMEOUT_MS: z.coerce.number().int().min(100).max(120000).default(15000),
 
   PHONE_HASH_SALT: z.string().default('civicpulse-local-salt'),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).default(60000),
@@ -55,7 +61,9 @@ if (!parsed.success) {
 
 export const env = parsed.data;
 
-export const isPostgresConfigured = Boolean(env.DATABASE_URL && env.DATABASE_URL.startsWith('postgres'));
+export const isPostgresSplitConfigured = Boolean(env.DB_HOST && env.DB_USER && env.DB_PASSWORD);
+export const isPostgresConfigured =
+  isPostgresSplitConfigured || Boolean(env.DATABASE_URL && env.DATABASE_URL.startsWith('postgres'));
 export const isSupabaseAuthConfigured = Boolean(env.SUPABASE_URL && env.SUPABASE_ANON_KEY);
 export const isTwilioConfigured = Boolean(env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN);
 export const isGeminiConfigured = Boolean(env.GEMINI_API_KEY);

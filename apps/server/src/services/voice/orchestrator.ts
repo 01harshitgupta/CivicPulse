@@ -15,6 +15,7 @@ import {
   extractLocationAndLandmark,
   scoreUrgency,
 } from '../ai/deterministic.js';
+import { extractWithAiProviders, type ProviderCallOptions } from '../ai/provider.js';
 import { executeVoiceTool } from './tools.js';
 
 export interface VoiceTurnResult {
@@ -35,6 +36,8 @@ export class VoiceConversationAgent {
   private channel: 'twilio_voice' | 'web_simulator';
   private callerMasked: string | null;
   private isDemo: boolean;
+  private aiProviderMode?: 'deterministic' | 'gemini' | 'ollama' | 'auto';
+  private ollamaOptions?: ProviderCallOptions;
   private toolCallsCount = 0;
 
   constructor(params: {
@@ -45,6 +48,8 @@ export class VoiceConversationAgent {
     language?: SupportedLanguage;
     callerMasked?: string | null;
     isDemo?: boolean;
+    aiProviderMode?: 'deterministic' | 'gemini' | 'ollama' | 'auto';
+    ollamaOptions?: ProviderCallOptions;
   }) {
     this.repo = params.repo;
     this.organizationId = params.organizationId;
@@ -52,6 +57,8 @@ export class VoiceConversationAgent {
     this.channel = params.channel;
     this.callerMasked = params.callerMasked ?? null;
     this.isDemo = params.isDemo ?? params.channel === 'web_simulator';
+    this.aiProviderMode = params.aiProviderMode;
+    this.ollamaOptions = params.ollamaOptions;
     this.state = {
       intent: 'unknown',
       category: null,
@@ -250,35 +257,66 @@ export class VoiceConversationAgent {
     // 4. Report-an-issue conversational slot filling (ONE question at a time)
     this.state.intent = 'report_issue';
 
-    const catResult = classifyCategory(text);
-    if (!this.state.category && catResult.category !== 'other') {
-      this.state.category = catResult.category;
+    const greetingOnly = /^(hi|hello|hey|namaste|namaskar|good morning|good evening|haan|yes)\.?$/i.test(text);
+    if (!this.state.description && greetingOnly) {
+      return reply(
+        lang === 'hi'
+          ? 'नमस्ते! आप किस नागरिक समस्या की शिकायत करना चाहते हैं?'
+          : 'Hello! What civic issue would you like to report today?'
+      );
     }
 
+    // Run deterministic extractors first, then enrich via configured AI provider (Ollama / Gemini -> deterministic fallback).
+    // LLM never gets direct DB access and never sets complaint status directly.
+    const catResult = classifyCategory(text);
     const extractedLoc = extractLocationAndLandmark(text);
-    if (!this.state.locationText && extractedLoc.location) {
-      this.state.locationText = extractedLoc.location;
-    } else if (!this.state.locationText && this.state.description && text.length >= 3 && text.length <= 160 && !asksStatus) {
-      // We specifically asked for location on the previous turn!
-      this.state.locationText = text;
+
+    const needsAiExtraction =
+      !this.state.category ||
+      !this.state.locationText ||
+      !this.state.priority;
+
+    const aiExtraction = needsAiExtraction
+      ? await extractWithAiProviders(text, lang, {
+          providerMode: this.aiProviderMode,
+          locationHint: this.state.locationText ?? undefined,
+          ollamaOptions: this.ollamaOptions,
+        })
+      : null;
+
+    if (!this.state.category) {
+      if (aiExtraction && aiExtraction.category !== 'other') {
+        this.state.category = aiExtraction.category;
+      } else if (catResult.category !== 'other') {
+        this.state.category = catResult.category;
+      }
     }
-    if (!this.state.landmark && extractedLoc.landmark) {
-      this.state.landmark = extractedLoc.landmark;
+
+    if (!this.state.locationText) {
+      if (extractedLoc.location) {
+        this.state.locationText = extractedLoc.location;
+      } else if (aiExtraction?.extractedLocation) {
+        this.state.locationText = aiExtraction.extractedLocation;
+      } else if (this.state.description && text.length >= 3 && text.length <= 160 && !asksStatus) {
+        // We specifically asked for location on the previous turn!
+        this.state.locationText = text;
+      }
+    }
+    if (!this.state.landmark) {
+      this.state.landmark = extractedLoc.landmark ?? aiExtraction?.extractedLandmark ?? null;
     }
 
     // Build description incrementally
     if (!this.state.description) {
-      const greetingOnly = /^(hi|hello|hey|namaste|namaskar|good morning|good evening|haan|yes)\.?$/i.test(text);
-      if (greetingOnly) {
-        return reply(
-          lang === 'hi'
-            ? 'नमस्ते! आप किस नागरिक समस्या की शिकायत करना चाहते हैं?'
-            : 'Hello! What civic issue would you like to report today?'
-        );
-      }
-      this.state.description = text;
+      this.state.description = aiExtraction?.description && aiExtraction.description.length >= 5
+        ? `${text}`
+        : text;
     } else if (text !== this.state.locationText && !this.state.description.includes(text)) {
       this.state.description = `${this.state.description} ${text}`;
+    }
+
+    if (aiExtraction?.priority && !this.state.priority) {
+      this.state.priority = aiExtraction.priority;
     }
 
     // Re-evaluate category if still missing
@@ -310,11 +348,25 @@ export class VoiceConversationAgent {
 
     // Run real database tools before confirming: get_department + search_similar_complaints
     const urgency = scoreUrgency(this.state.description, this.state.category, false);
-    this.state.priority = urgency.priority;
+    const effectivePriority = this.state.priority ?? urgency.priority;
+    this.state.priority = effectivePriority;
 
-    const deptRes = await executeVoiceTool(toolCtx, 'get_department', { category: this.state.category });
+    const deptCode = aiExtraction?.departmentCode ?? undefined;
+    const deptRes = await executeVoiceTool(
+      toolCtx,
+      'get_department',
+      deptCode ? { code: deptCode } : { category: this.state.category }
+    );
     toolTraces.push(deptRes.trace);
     this.toolCallsCount += 1;
+
+    // Fallback to category lookup if LLM suggested an unknown/inactive department code
+    let resolvedDeptRes = deptRes;
+    if (!deptRes.ok && deptCode) {
+      resolvedDeptRes = await executeVoiceTool(toolCtx, 'get_department', { category: this.state.category });
+      toolTraces.push(resolvedDeptRes.trace);
+      this.toolCallsCount += 1;
+    }
 
     const simRes = await executeVoiceTool(toolCtx, 'search_similar_complaints', {
       description: this.state.description,
@@ -326,7 +378,7 @@ export class VoiceConversationAgent {
     this.toolCallsCount += 1;
 
     const matches = (simRes.data.matches as Array<{ ticketId: string; title: string }>) ?? [];
-    const deptName = (deptRes.data.department as { name?: string } | undefined)?.name ?? 'the configured department';
+    const deptName = (resolvedDeptRes.data.department as { name?: string } | undefined)?.name ?? 'the configured department';
     const catLabel = lang === 'hi' ? CATEGORY_META[this.state.category].labelHi : CATEGORY_META[this.state.category].label;
 
     this.state.awaitingConfirmation = true;
@@ -340,8 +392,8 @@ export class VoiceConversationAgent {
 
     return reply(
       lang === 'hi'
-        ? `मैं यह शिकायत दर्ज करने वाला हूँ: ${catLabel}, स्थान "${this.state.locationText}", प्राथमिकता ${urgency.priority}, विभाग ${deptName}।${dupNoteHi} क्या मैं इसे अभी दर्ज कर दूँ?`
-        : `I am ready to log a ${urgency.priority}-priority ${catLabel.toLowerCase()} complaint at "${this.state.locationText}" for ${deptName}.${dupNoteEn} Should I submit this now?`
+        ? `मैं यह शिकायत दर्ज करने वाला हूँ: ${catLabel}, स्थान "${this.state.locationText}", प्राथमिकता ${effectivePriority}, विभाग ${deptName}।${dupNoteHi} क्या मैं इसे अभी दर्ज कर दूँ?`
+        : `I am ready to log a ${effectivePriority}-priority ${catLabel.toLowerCase()} complaint at "${this.state.locationText}" for ${deptName}.${dupNoteEn} Should I submit this now?`
     );
   }
 }

@@ -171,14 +171,27 @@ export class PostgresRepository implements CivicPulseRepository {
   readonly mode = 'postgresql' as const;
   private pool: pg.Pool;
 
-  constructor(databaseUrl: string) {
-    this.pool = new Pool({
-      connectionString: databaseUrl,
-      ssl: databaseUrl.includes('localhost') || databaseUrl.includes('127.0.0.1')
-        ? false
-        : { rejectUnauthorized: false },
-      max: 10,
-    });
+  constructor(config: string | { host: string; port: number; database: string; user: string; password: string }) {
+    if (typeof config === 'string') {
+      this.pool = new Pool({
+        connectionString: config,
+        ssl: config.includes('localhost') || config.includes('127.0.0.1')
+          ? false
+          : { rejectUnauthorized: false },
+        max: 10,
+      });
+    } else {
+      const isLocal = config.host === 'localhost' || config.host === '127.0.0.1';
+      this.pool = new Pool({
+        host: config.host,
+        port: config.port,
+        database: config.database,
+        user: config.user,
+        password: config.password,
+        ssl: isLocal ? false : { rejectUnauthorized: false },
+        max: 10,
+      });
+    }
   }
 
   async init(): Promise<void> {

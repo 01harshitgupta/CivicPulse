@@ -43,6 +43,17 @@ export const SUPPORTED_LANGUAGES = ['en', 'hi'] as const;
 
 export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number];
 
+export const APPROVED_DEPARTMENT_CODES = [
+  'PUBLIC_WORKS',
+  'WASTE_MGMT',
+  'WATER_SUPPLY',
+  'ELECTRICITY',
+  'DRAINAGE',
+  'TRANSPORT',
+] as const;
+
+export type ApprovedDepartmentCode = (typeof APPROVED_DEPARTMENT_CODES)[number];
+
 export interface CategoryMeta {
   key: ComplaintCategory;
   label: string;
@@ -92,8 +103,8 @@ export const CATEGORY_META: Record<ComplaintCategory, CategoryMeta> = {
     color: '#6d28d9',
     bgClass: 'bg-violet-50 text-violet-900 border-violet-200',
     defaultDepartmentCode: 'ELECTRICITY',
-    keywordsEn: ['streetlight', 'street light', 'lamp', 'bulb', 'dark', 'pole', 'electric', 'electricity', 'power', 'wire', 'sparking', 'transformer'],
-    keywordsHi: ['लाइट', 'बत्ती', 'खंभा', 'अंधेरा', 'बिजली', 'तार', 'स्ट्रीट लाइट', 'light', 'batti', 'khamba', 'andhera', 'bijli', 'taar'],
+    keywordsEn: ['streetlight', 'street light', 'lamp', 'bulb', 'dark street', 'completely dark', 'dark road', 'pole', 'electric', 'electricity', 'power cut', 'power outage', 'no electricity', 'wire', 'sparking', 'transformer', 'blackout', 'voltage'],
+    keywordsHi: ['लाइट', 'बत्ती', 'खंभा', 'अंधेरा', 'बिजली', 'तार', 'ट्रांसफार्मर', 'स्ट्रीट लाइट', 'light', 'batti', 'khamba', 'andhera', 'bijli', 'taar', 'power cut'],
   },
   drainage: {
     key: 'drainage',
@@ -122,8 +133,8 @@ export const CATEGORY_META: Record<ComplaintCategory, CategoryMeta> = {
     color: '#be123c',
     bgClass: 'bg-rose-50 text-rose-900 border-rose-200',
     defaultDepartmentCode: 'PUBLIC_WORKS',
-    keywordsEn: ['park', 'bench', 'footpath', 'sidewalk', 'railing', 'wall', 'bus stop', 'shelter', 'signboard', 'signal', 'traffic light', 'public toilet', 'building'],
-    keywordsHi: ['पार्क', 'फुटपाथ', 'दीवार', 'बस स्टॉप', 'सिग्नल', 'शौचालय', 'toilet', 'footpath', 'signal', 'diwar'],
+    keywordsEn: ['park bench', 'bench', 'footpath', 'sidewalk', 'railing', 'guardrail', 'wall', 'bus stop', 'shelter', 'signboard', 'traffic sign', 'signal', 'traffic light', 'public toilet', 'broken fence', 'public building', 'divider'],
+    keywordsHi: ['पार्क बेंच', 'फुटपाथ', 'रेलिंग', 'दीवार', 'बस स्टॉप', 'सिग्नल', 'ट्रैफिक लाइट', 'शौचालय', 'साइनबोर्ड', 'toilet', 'footpath', 'signal', 'diwar', 'bus stop'],
   },
   other: {
     key: 'other',
@@ -233,8 +244,11 @@ export const EMERGENCY_KEYWORDS = {
     'electrocut',
     'electric shock',
     'live wire fallen',
+    'live wire on road',
+    'fallen electric wire',
     'collapsed building',
     'building collapse',
+    'bridge collapsed',
     'trapped',
     'drowning',
     'medical emergency',
@@ -242,9 +256,13 @@ export const EMERGENCY_KEYWORDS = {
     'unconscious',
     'bleeding',
     'severe accident',
+    'hit and run',
     'crime',
     'robbery',
     'assault',
+    'attack',
+    'threatening',
+    'armed',
   ],
   hi: [
     'आग',
@@ -252,6 +270,8 @@ export const EMERGENCY_KEYWORDS = {
     'गैस लीक',
     'करंट',
     'इमारत गिर',
+    'छत गिर',
+    'पुल गिर',
     'फंस',
     'डूब रहा',
     'डूब रहे',
@@ -259,11 +279,17 @@ export const EMERGENCY_KEYWORDS = {
     'खून',
     'दुर्घटना',
     'एक्सीडेंट',
+    'हमला',
+    'लूट',
+    'अपराध',
+    'चाकू',
     'aag',
     'gas leak',
     'current lag',
     'dhamaka',
     'behosh',
+    'hamla',
+    'loot',
   ],
 };
 
