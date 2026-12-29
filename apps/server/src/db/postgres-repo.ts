@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import pg from 'pg';
 import {
   formatTicketId,
@@ -14,6 +15,8 @@ import {
   type ConversationMessage,
   type Department,
   type DepartmentWithStats,
+  type DuplicateSuggestion,
+  type IncidentGroup,
   type IssueCluster,
   type Organization,
   type PaginatedResult,
@@ -117,6 +120,8 @@ function mapComplaint(r: any): Complaint {
     cityId: r.city_id,
     citizenId: r.citizen_id,
     departmentId: r.department_id,
+    assignedOfficerId: r.assigned_officer_id ?? null,
+    incidentGroupId: r.incident_group_id ?? null,
     clusterId: r.cluster_id,
     title: r.title,
     description: r.description,
@@ -137,6 +142,31 @@ function mapComplaint(r: any): Complaint {
     duplicateOfId: r.duplicate_of_id,
     possibleDuplicateIds: r.possible_duplicate_ids ?? [],
     isEmergencyFlagged: Boolean(r.is_emergency_flagged),
+    resolutionNotes: r.resolution_notes ?? null,
+    resolvedAt: r.resolved_at ? new Date(r.resolved_at).toISOString() : null,
+    closedAt: r.closed_at ? new Date(r.closed_at).toISOString() : null,
+    reopenedAt: r.reopened_at ? new Date(r.reopened_at).toISOString() : null,
+    trackingToken: r.tracking_token ?? null,
+    isDemo: Boolean(r.is_demo),
+    createdAt: new Date(r.created_at).toISOString(),
+    updatedAt: new Date(r.updated_at).toISOString(),
+  };
+}
+
+function mapIncidentGroup(r: any): IncidentGroup {
+  return {
+    id: r.id,
+    organizationId: r.organization_id,
+    primaryComplaintId: r.primary_complaint_id ?? null,
+    title: r.title,
+    category: r.category,
+    locationText: r.location_text ?? '',
+    latitude: r.latitude !== null && r.latitude !== undefined ? Number(r.latitude) : null,
+    longitude: r.longitude !== null && r.longitude !== undefined ? Number(r.longitude) : null,
+    status: r.status,
+    reportCount: Number(r.report_count ?? 1),
+    firstReportedAt: new Date(r.first_reported_at).toISOString(),
+    lastReportedAt: new Date(r.last_reported_at).toISOString(),
     isDemo: Boolean(r.is_demo),
     createdAt: new Date(r.created_at).toISOString(),
     updatedAt: new Date(r.updated_at).toISOString(),
@@ -301,6 +331,14 @@ export class PostgresRepository implements CivicPulseRepository {
   async findUserByAuthUid(authUid: string): Promise<User | null> {
     const res = await this.pool.query('SELECT * FROM users WHERE auth_uid = $1', [authUid]);
     return res.rowCount ? mapUser(res.rows[0]) : null;
+  }
+
+  async listUsers(organizationId: string): Promise<User[]> {
+    const res = await this.pool.query(
+      'SELECT * FROM users WHERE organization_id = $1 AND is_active = TRUE ORDER BY full_name ASC',
+      [organizationId]
+    );
+    return res.rows.map(mapUser);
   }
 
   async createUser(input: CreateUserRecord): Promise<User> {
@@ -491,6 +529,10 @@ export class PostgresRepository implements CivicPulseRepository {
       conds.push(`department_id = $${i++}`);
       vals.push(filter.departmentId);
     }
+    if (filter.assignedOfficerId) {
+      conds.push(`assigned_officer_id = $${i++}`);
+      vals.push(filter.assignedOfficerId);
+    }
     if (filter.cityId) {
       conds.push(`city_id = $${i++}`);
       vals.push(filter.cityId);
@@ -498,6 +540,14 @@ export class PostgresRepository implements CivicPulseRepository {
     if (filter.source) {
       conds.push(`source = $${i++}`);
       vals.push(filter.source);
+    }
+    if (filter.from) {
+      conds.push(`created_at >= $${i++}::timestamptz`);
+      vals.push(filter.from);
+    }
+    if (filter.to) {
+      conds.push(`created_at <= ($${i++}::timestamptz + INTERVAL '1 day')`);
+      vals.push(filter.to);
     }
 
     const sortColMap: Record<string, string> = {
@@ -562,9 +612,11 @@ export class PostgresRepository implements CivicPulseRepository {
       (await this.getComplaintByTicketId(organizationId, idOrTicket));
     if (!c) return null;
 
-    const [city, dept, citizenRes, histRes, assignRes, auditRes, callRes, relRes] = await Promise.all([
+    const [city, dept, officer, groupRes, citizenRes, histRes, assignRes, auditRes, callRes, allDeptsRes, allUsersRes, relRes] = await Promise.all([
       c.cityId ? this.getCityById(organizationId, c.cityId) : Promise.resolve(null),
       c.departmentId ? this.getDepartmentById(organizationId, c.departmentId) : Promise.resolve(null),
+      c.assignedOfficerId ? this.findUserById(c.assignedOfficerId) : Promise.resolve(null),
+      c.incidentGroupId ? this.pool.query('SELECT * FROM incident_groups WHERE id = $1', [c.incidentGroupId]) : Promise.resolve({ rows: [] }),
       c.citizenId ? this.pool.query('SELECT * FROM citizens WHERE id = $1', [c.citizenId]) : Promise.resolve({ rows: [] }),
       this.pool.query('SELECT * FROM complaint_status_history WHERE complaint_id = $1 ORDER BY created_at ASC', [c.id]),
       this.pool.query('SELECT * FROM assignments WHERE complaint_id = $1 ORDER BY created_at DESC', [c.id]),
@@ -573,19 +625,29 @@ export class PostgresRepository implements CivicPulseRepository {
         [organizationId, c.id]
       ),
       this.pool.query('SELECT * FROM call_sessions WHERE linked_complaint_id = $1 LIMIT 1', [c.id]),
-      c.possibleDuplicateIds.length
+      this.pool.query('SELECT id, name FROM departments WHERE organization_id = $1', [organizationId]),
+      this.pool.query('SELECT id, full_name FROM users WHERE organization_id = $1', [organizationId]),
+      (c.possibleDuplicateIds.length || c.incidentGroupId)
         ? this.pool.query(
-            'SELECT id, ticket_id, title, category, status, priority, location_text, created_at FROM complaints WHERE id = ANY($1::uuid[])',
-            [c.possibleDuplicateIds]
+            `SELECT id, ticket_id, title, category, status, priority, location_text, created_at
+             FROM complaints
+             WHERE organization_id = $1 AND id <> $2 AND (id = ANY($3::uuid[]) OR ($4::uuid IS NOT NULL AND incident_group_id = $4::uuid))
+             LIMIT 10`,
+            [organizationId, c.id, c.possibleDuplicateIds, c.incidentGroupId]
           )
         : Promise.resolve({ rows: [] }),
     ]);
+
+    const deptMap = new Map<string, string>(allDeptsRes.rows.map((d: any) => [d.id, d.name]));
+    const userMap = new Map<string, string>(allUsersRes.rows.map((u: any) => [u.id, u.full_name]));
 
     return {
       ...c,
       cityName: city?.name ?? null,
       departmentName: dept?.name ?? null,
       departmentCode: dept?.code ?? null,
+      assignedOfficerName: officer?.fullName ?? null,
+      incidentGroup: groupRes.rows[0] ? mapIncidentGroup(groupRes.rows[0]) : null,
       citizen: citizenRes.rows[0] ? mapCitizen(citizenRes.rows[0]) : null,
       statusHistory: histRes.rows.map((h: any) => ({
         id: h.id,
@@ -603,10 +665,18 @@ export class PostgresRepository implements CivicPulseRepository {
         organizationId: a.organization_id,
         complaintId: a.complaint_id,
         departmentId: a.department_id,
+        previousDepartmentId: a.previous_department_id ?? null,
+        assignedOfficerId: a.assigned_officer_id ?? null,
+        previousOfficerId: a.previous_officer_id ?? null,
         assignedByUserId: a.assigned_by_user_id,
         assignedBySource: a.assigned_by_source,
+        reason: a.reason ?? a.notes ?? null,
         notes: a.notes,
         createdAt: new Date(a.created_at).toISOString(),
+        departmentName: deptMap.get(a.department_id) ?? null,
+        previousDepartmentName: a.previous_department_id ? deptMap.get(a.previous_department_id) ?? null : null,
+        assignedOfficerName: a.assigned_officer_id ? userMap.get(a.assigned_officer_id) ?? null : null,
+        previousOfficerName: a.previous_officer_id ? userMap.get(a.previous_officer_id) ?? null : null,
       })),
       auditLogs: auditRes.rows.map((l: any) => ({
         id: l.id,
@@ -635,7 +705,7 @@ export class PostgresRepository implements CivicPulseRepository {
 
   async createComplaint(input: CreateComplaintRecord): Promise<Complaint> {
     const seqRes = await this.pool.query(
-      'SELECT COUNT(*)::int + 1 AS next_seq FROM complaints WHERE organization_id = $1',
+      "SELECT COALESCE(MAX(substring(ticket_id FROM '[0-9]+$')::int), 0) + 1 AS next_seq FROM complaints WHERE organization_id = $1",
       [input.organizationId]
     );
     const ticketId = formatTicketId(
@@ -643,21 +713,26 @@ export class PostgresRepository implements CivicPulseRepository {
       new Date().getFullYear(),
       input.cityCodeForTicket || 'IN'
     );
+    const trackingToken = input.trackingToken ?? crypto.randomBytes(12).toString('hex');
     const res = await this.pool.query(
       `INSERT INTO complaints (
-        ticket_id, organization_id, city_id, citizen_id, department_id, cluster_id,
-        title, description, category, priority, status, location_text, landmark,
-        latitude, longitude, source, language, citizen_contact_ref, ai_summary,
-        ai_confidence, ai_urgency_reason, ai_recommended_department_id, duplicate_of_id,
-        possible_duplicate_ids, is_emergency_flagged, is_demo
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26)
-      RETURNING *`,
+        ticket_id, organization_id, city_id, citizen_id, department_id, assigned_officer_id,
+        incident_group_id, cluster_id, title, description, category, priority, status,
+        location_text, landmark, latitude, longitude, source, language, citizen_contact_ref,
+        ai_summary, ai_confidence, ai_urgency_reason, ai_recommended_department_id,
+        duplicate_of_id, possible_duplicate_ids, is_emergency_flagged, resolution_notes,
+        resolved_at, closed_at, reopened_at, tracking_token, is_demo
+      ) VALUES (
+        $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33
+      ) RETURNING *`,
       [
         ticketId,
         input.organizationId,
         input.cityId,
         input.citizenId,
         input.departmentId,
+        input.assignedOfficerId ?? null,
+        input.incidentGroupId ?? null,
         input.clusterId,
         input.title,
         input.description,
@@ -678,10 +753,23 @@ export class PostgresRepository implements CivicPulseRepository {
         input.duplicateOfId,
         input.possibleDuplicateIds,
         input.isEmergencyFlagged,
+        input.resolutionNotes ?? null,
+        input.resolvedAt ?? null,
+        input.closedAt ?? null,
+        input.reopenedAt ?? null,
+        trackingToken,
         input.isDemo,
       ]
     );
     return mapComplaint(res.rows[0]);
+  }
+
+  async findComplaintByTicketIdGlobal(ticketId: string): Promise<Complaint | null> {
+    const res = await this.pool.query(
+      'SELECT * FROM complaints WHERE UPPER(ticket_id) = UPPER($1) LIMIT 1',
+      [ticketId.trim()]
+    );
+    return res.rowCount ? mapComplaint(res.rows[0]) : null;
   }
 
   async updateComplaint(
@@ -696,6 +784,8 @@ export class PostgresRepository implements CivicPulseRepository {
         | 'priority'
         | 'status'
         | 'departmentId'
+        | 'assignedOfficerId'
+        | 'incidentGroupId'
         | 'clusterId'
         | 'locationText'
         | 'landmark'
@@ -704,6 +794,10 @@ export class PostgresRepository implements CivicPulseRepository {
         | 'aiSummary'
         | 'duplicateOfId'
         | 'possibleDuplicateIds'
+        | 'resolutionNotes'
+        | 'resolvedAt'
+        | 'closedAt'
+        | 'reopenedAt'
       >
     >
   ): Promise<Complaint | null> {
@@ -714,6 +808,8 @@ export class PostgresRepository implements CivicPulseRepository {
       priority: 'priority',
       status: 'status',
       departmentId: 'department_id',
+      assignedOfficerId: 'assigned_officer_id',
+      incidentGroupId: 'incident_group_id',
       clusterId: 'cluster_id',
       locationText: 'location_text',
       landmark: 'landmark',
@@ -722,6 +818,10 @@ export class PostgresRepository implements CivicPulseRepository {
       aiSummary: 'ai_summary',
       duplicateOfId: 'duplicate_of_id',
       possibleDuplicateIds: 'possible_duplicate_ids',
+      resolutionNotes: 'resolution_notes',
+      resolvedAt: 'resolved_at',
+      closedAt: 'closed_at',
+      reopenedAt: 'reopened_at',
     };
     const sets: string[] = [];
     const vals: unknown[] = [];
@@ -779,16 +879,45 @@ export class PostgresRepository implements CivicPulseRepository {
     };
   }
 
-  async addAssignment(input: Omit<Assignment, 'id' | 'createdAt'>): Promise<Assignment> {
+  async listStatusHistory(complaintId: string): Promise<ComplaintStatusHistoryEntry[]> {
     const res = await this.pool.query(
-      `INSERT INTO assignments (organization_id, complaint_id, department_id, assigned_by_user_id, assigned_by_source, notes)
-       VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
+      'SELECT * FROM complaint_status_history WHERE complaint_id = $1 ORDER BY created_at ASC',
+      [complaintId]
+    );
+    return res.rows.map((h: any) => ({
+      id: h.id,
+      organizationId: h.organization_id,
+      complaintId: h.complaint_id,
+      fromStatus: h.from_status,
+      toStatus: h.to_status,
+      changedByUserId: h.changed_by_user_id,
+      changedByLabel: h.changed_by_label,
+      note: h.note,
+      createdAt: new Date(h.created_at).toISOString(),
+    }));
+  }
+
+  async addAssignment(
+    input: Omit<
+      Assignment,
+      'id' | 'createdAt' | 'departmentName' | 'previousDepartmentName' | 'assignedOfficerName' | 'previousOfficerName'
+    >
+  ): Promise<Assignment> {
+    const res = await this.pool.query(
+      `INSERT INTO assignments (
+        organization_id, complaint_id, department_id, previous_department_id,
+        assigned_officer_id, previous_officer_id, assigned_by_user_id, assigned_by_source, reason, notes
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
       [
         input.organizationId,
         input.complaintId,
         input.departmentId,
+        input.previousDepartmentId ?? null,
+        input.assignedOfficerId ?? null,
+        input.previousOfficerId ?? null,
         input.assignedByUserId,
         input.assignedBySource,
+        input.reason ?? input.notes ?? null,
         input.notes,
       ]
     );
@@ -798,10 +927,277 @@ export class PostgresRepository implements CivicPulseRepository {
       organizationId: a.organization_id,
       complaintId: a.complaint_id,
       departmentId: a.department_id,
+      previousDepartmentId: a.previous_department_id ?? null,
+      assignedOfficerId: a.assigned_officer_id ?? null,
+      previousOfficerId: a.previous_officer_id ?? null,
       assignedByUserId: a.assigned_by_user_id,
       assignedBySource: a.assigned_by_source,
+      reason: a.reason ?? a.notes ?? null,
       notes: a.notes,
       createdAt: new Date(a.created_at).toISOString(),
+    };
+  }
+
+  async listAssignments(complaintId: string): Promise<Assignment[]> {
+    const res = await this.pool.query(
+      `SELECT a.*,
+              d.name AS dept_name,
+              pd.name AS prev_dept_name,
+              u.full_name AS officer_name,
+              pu.full_name AS prev_officer_name
+       FROM assignments a
+       LEFT JOIN departments d ON d.id = a.department_id
+       LEFT JOIN departments pd ON pd.id = a.previous_department_id
+       LEFT JOIN users u ON u.id = a.assigned_officer_id
+       LEFT JOIN users pu ON pu.id = a.previous_officer_id
+       WHERE a.complaint_id = $1
+       ORDER BY a.created_at DESC`,
+      [complaintId]
+    );
+    return res.rows.map((a: any) => ({
+      id: a.id,
+      organizationId: a.organization_id,
+      complaintId: a.complaint_id,
+      departmentId: a.department_id,
+      previousDepartmentId: a.previous_department_id ?? null,
+      assignedOfficerId: a.assigned_officer_id ?? null,
+      previousOfficerId: a.previous_officer_id ?? null,
+      assignedByUserId: a.assigned_by_user_id,
+      assignedBySource: a.assigned_by_source,
+      reason: a.reason ?? a.notes ?? null,
+      notes: a.notes,
+      createdAt: new Date(a.created_at).toISOString(),
+      departmentName: a.dept_name ?? null,
+      previousDepartmentName: a.prev_dept_name ?? null,
+      assignedOfficerName: a.officer_name ?? null,
+      previousOfficerName: a.prev_officer_name ?? null,
+    }));
+  }
+
+  async listIncidentGroups(organizationId: string): Promise<IncidentGroup[]> {
+    const [groupsRes, compsRes] = await Promise.all([
+      this.pool.query(
+        'SELECT * FROM incident_groups WHERE organization_id = $1 ORDER BY last_reported_at DESC',
+        [organizationId]
+      ),
+      this.pool.query(
+        'SELECT id, incident_group_id, ticket_id, title, category, status, priority, location_text, created_at FROM complaints WHERE organization_id = $1 AND incident_group_id IS NOT NULL',
+        [organizationId]
+      ),
+    ]);
+    return groupsRes.rows.map((g: any) => ({
+      ...mapIncidentGroup(g),
+      complaints: compsRes.rows
+        .filter((c: any) => c.incident_group_id === g.id)
+        .map((c: any) => ({
+          id: c.id,
+          ticketId: c.ticket_id,
+          title: c.title,
+          category: c.category,
+          status: c.status,
+          priority: c.priority,
+          locationText: c.location_text,
+          createdAt: new Date(c.created_at).toISOString(),
+        })),
+    }));
+  }
+
+  async getIncidentGroupById(organizationId: string, id: string): Promise<IncidentGroup | null> {
+    const res = await this.pool.query(
+      'SELECT * FROM incident_groups WHERE organization_id = $1 AND id = $2',
+      [organizationId, id]
+    );
+    if (!res.rowCount) return null;
+    const compsRes = await this.pool.query(
+      'SELECT id, ticket_id, title, category, status, priority, location_text, created_at FROM complaints WHERE organization_id = $1 AND incident_group_id = $2',
+      [organizationId, id]
+    );
+    return {
+      ...mapIncidentGroup(res.rows[0]),
+      complaints: compsRes.rows.map((c: any) => ({
+        id: c.id,
+        ticketId: c.ticket_id,
+        title: c.title,
+        category: c.category,
+        status: c.status,
+        priority: c.priority,
+        locationText: c.location_text,
+        createdAt: new Date(c.created_at).toISOString(),
+      })),
+    };
+  }
+
+  async createIncidentGroup(
+    input: Omit<IncidentGroup, 'id' | 'createdAt' | 'updatedAt' | 'complaints'>
+  ): Promise<IncidentGroup> {
+    const res = await this.pool.query(
+      `INSERT INTO incident_groups (
+        organization_id, primary_complaint_id, title, category, location_text,
+        latitude, longitude, status, report_count, first_reported_at, last_reported_at, is_demo
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
+      [
+        input.organizationId,
+        input.primaryComplaintId,
+        input.title,
+        input.category,
+        input.locationText,
+        input.latitude,
+        input.longitude,
+        input.status,
+        input.reportCount,
+        input.firstReportedAt,
+        input.lastReportedAt,
+        input.isDemo,
+      ]
+    );
+    return mapIncidentGroup(res.rows[0]);
+  }
+
+  async updateIncidentGroup(
+    organizationId: string,
+    id: string,
+    patch: Partial<
+      Pick<IncidentGroup, 'title' | 'status' | 'reportCount' | 'firstReportedAt' | 'lastReportedAt' | 'primaryComplaintId'>
+    >
+  ): Promise<IncidentGroup | null> {
+    const map: Record<string, string> = {
+      title: 'title',
+      status: 'status',
+      reportCount: 'report_count',
+      firstReportedAt: 'first_reported_at',
+      lastReportedAt: 'last_reported_at',
+      primaryComplaintId: 'primary_complaint_id',
+    };
+    const sets: string[] = [];
+    const vals: unknown[] = [];
+    let i = 1;
+    for (const [k, v] of Object.entries(patch)) {
+      if (v !== undefined && map[k]) {
+        sets.push(`${map[k]} = $${i++}`);
+        vals.push(v);
+      }
+    }
+    if (sets.length === 0) return this.getIncidentGroupById(organizationId, id);
+    vals.push(organizationId, id);
+    const res = await this.pool.query(
+      `UPDATE incident_groups SET ${sets.join(', ')} WHERE organization_id = $${i} AND id = $${i + 1} RETURNING *`,
+      vals
+    );
+    return res.rowCount ? mapIncidentGroup(res.rows[0]) : null;
+  }
+
+  async listDuplicateSuggestions(
+    organizationId: string,
+    decision?: 'pending' | 'approved' | 'rejected'
+  ): Promise<DuplicateSuggestion[]> {
+    const conds = ['s.organization_id = $1'];
+    const vals: unknown[] = [organizationId];
+    if (decision) {
+      conds.push('s.decision = $2');
+      vals.push(decision);
+    }
+    const res = await this.pool.query(
+      `SELECT s.*,
+              p.ticket_id AS p_ticket_id, p.title AS p_title, p.category AS p_category, p.status AS p_status, p.priority AS p_priority, p.location_text AS p_location_text, p.created_at AS p_created_at,
+              c.ticket_id AS c_ticket_id, c.title AS c_title, c.category AS c_category, c.status AS c_status, c.priority AS c_priority, c.location_text AS c_location_text, c.created_at AS c_created_at
+       FROM duplicate_suggestions s
+       JOIN complaints p ON p.id = s.primary_complaint_id
+       JOIN complaints c ON c.id = s.candidate_complaint_id
+       WHERE ${conds.join(' AND ')}
+       ORDER BY s.similarity_score DESC`,
+      vals
+    );
+    return res.rows.map((r: any) => ({
+      id: r.id,
+      organizationId: r.organization_id,
+      primaryComplaintId: r.primary_complaint_id,
+      candidateComplaintId: r.candidate_complaint_id,
+      similarityScore: Number(r.similarity_score),
+      distanceMeters: r.distance_meters !== null ? Number(r.distance_meters) : null,
+      reason: r.reason ?? '',
+      decision: r.decision,
+      decidedByUserId: r.decided_by_user_id ?? null,
+      decidedAt: r.decided_at ? new Date(r.decided_at).toISOString() : null,
+      createdAt: new Date(r.created_at).toISOString(),
+      primaryComplaint: {
+        id: r.primary_complaint_id,
+        ticketId: r.p_ticket_id,
+        title: r.p_title,
+        category: r.p_category,
+        status: r.p_status,
+        priority: r.p_priority,
+        locationText: r.p_location_text,
+        createdAt: new Date(r.p_created_at).toISOString(),
+      },
+      candidateComplaint: {
+        id: r.candidate_complaint_id,
+        ticketId: r.c_ticket_id,
+        title: r.c_title,
+        category: r.c_category,
+        status: r.c_status,
+        priority: r.c_priority,
+        locationText: r.c_location_text,
+        createdAt: new Date(r.c_created_at).toISOString(),
+      },
+    }));
+  }
+
+  async upsertDuplicateSuggestion(
+    input: Omit<DuplicateSuggestion, 'id' | 'createdAt' | 'decidedAt' | 'decidedByUserId' | 'primaryComplaint' | 'candidateComplaint'>
+  ): Promise<DuplicateSuggestion> {
+    const [a, b] = [input.primaryComplaintId, input.candidateComplaintId].sort();
+    const res = await this.pool.query(
+      `INSERT INTO duplicate_suggestions (organization_id, primary_complaint_id, candidate_complaint_id, similarity_score, distance_meters, reason, decision)
+       VALUES ($1,$2,$3,$4,$5,$6,$7)
+       ON CONFLICT (organization_id, primary_complaint_id, candidate_complaint_id)
+       DO UPDATE SET
+         similarity_score = CASE WHEN duplicate_suggestions.decision = 'pending' THEN EXCLUDED.similarity_score ELSE duplicate_suggestions.similarity_score END,
+         distance_meters = CASE WHEN duplicate_suggestions.decision = 'pending' THEN EXCLUDED.distance_meters ELSE duplicate_suggestions.distance_meters END,
+         reason = CASE WHEN duplicate_suggestions.decision = 'pending' THEN EXCLUDED.reason ELSE duplicate_suggestions.reason END
+       RETURNING *`,
+      [input.organizationId, a, b, input.similarityScore, input.distanceMeters, input.reason, input.decision]
+    );
+    const r = res.rows[0];
+    return {
+      id: r.id,
+      organizationId: r.organization_id,
+      primaryComplaintId: r.primary_complaint_id,
+      candidateComplaintId: r.candidate_complaint_id,
+      similarityScore: Number(r.similarity_score),
+      distanceMeters: r.distance_meters !== null ? Number(r.distance_meters) : null,
+      reason: r.reason ?? '',
+      decision: r.decision,
+      decidedByUserId: r.decided_by_user_id ?? null,
+      decidedAt: r.decided_at ? new Date(r.decided_at).toISOString() : null,
+      createdAt: new Date(r.created_at).toISOString(),
+    };
+  }
+
+  async updateDuplicateSuggestionDecision(
+    organizationId: string,
+    id: string,
+    decision: 'approved' | 'rejected',
+    decidedByUserId: string
+  ): Promise<DuplicateSuggestion | null> {
+    const res = await this.pool.query(
+      `UPDATE duplicate_suggestions SET decision = $1, decided_by_user_id = $2, decided_at = NOW()
+       WHERE organization_id = $3 AND id = $4 RETURNING *`,
+      [decision, decidedByUserId, organizationId, id]
+    );
+    if (!res.rowCount) return null;
+    const r = res.rows[0];
+    return {
+      id: r.id,
+      organizationId: r.organization_id,
+      primaryComplaintId: r.primary_complaint_id,
+      candidateComplaintId: r.candidate_complaint_id,
+      similarityScore: Number(r.similarity_score),
+      distanceMeters: r.distance_meters !== null ? Number(r.distance_meters) : null,
+      reason: r.reason ?? '',
+      decision: r.decision,
+      decidedByUserId: r.decided_by_user_id ?? null,
+      decidedAt: r.decided_at ? new Date(r.decided_at).toISOString() : null,
+      createdAt: new Date(r.created_at).toISOString(),
     };
   }
 

@@ -201,8 +201,12 @@ export async function executeVoiceTool(
             organizationId: ctx.organizationId,
             complaintId: complaint.id,
             departmentId: dept.id,
+            previousDepartmentId: null,
+            assignedOfficerId: null,
+            previousOfficerId: null,
             assignedByUserId: null,
             assignedBySource: 'ai_tool',
+            reason: 'Auto-assigned via Voice AI get_department/create_complaint workflow.',
             notes: 'Auto-assigned via Voice AI get_department/create_complaint workflow.',
           });
         }
@@ -287,8 +291,12 @@ export async function executeVoiceTool(
           organizationId: ctx.organizationId,
           complaintId: complaint.id,
           departmentId: dept.id,
+          previousDepartmentId: complaint.departmentId,
+          previousOfficerId: complaint.assignedOfficerId,
+          assignedOfficerId: complaint.assignedOfficerId,
           assignedByUserId: null,
           assignedBySource: 'ai_tool',
+          reason: args.notes ?? 'Assigned by Voice AI tool.',
           notes: args.notes ?? 'Assigned by Voice AI tool.',
         });
         result = { assigned: true, ticketId: complaint.ticketId, departmentName: dept.name };
@@ -299,7 +307,7 @@ export async function executeVoiceTool(
         const args = voiceToolUpdateStatusSchema.parse(rawArgs);
         if (!isAiAllowedStatus(args.status)) {
           ok = false;
-          result = { error: 'AI agents are forbidden from marking complaints resolved or rejected.' };
+          result = { error: 'AI agents are forbidden from marking complaints resolved, closed, reopened, or rejected.' };
           break;
         }
         const complaint = await ctx.repo.getComplaintByTicketId(ctx.organizationId, args.ticketId);

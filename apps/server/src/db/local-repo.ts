@@ -17,6 +17,8 @@ import {
   type ConversationMessage,
   type Department,
   type DepartmentWithStats,
+  type DuplicateSuggestion,
+  type IncidentGroup,
   type IssueCluster,
   type Organization,
   type PaginatedResult,
@@ -64,6 +66,26 @@ export class LocalJsonRepository implements CivicPulseRepository {
     if (this.persistEnabled && fs.existsSync(this.filePath)) {
       const raw = fs.readFileSync(this.filePath, 'utf-8');
       this.data = JSON.parse(raw) as LocalDatabaseSnapshot;
+      // Backward compatibility for pre-upgrade local snapshots
+      this.data.incidentGroups ??= [];
+      this.data.duplicateSuggestions ??= [];
+      this.data.complaints = this.data.complaints.map((c) => ({
+        ...c,
+        assignedOfficerId: c.assignedOfficerId ?? null,
+        incidentGroupId: c.incidentGroupId ?? null,
+        resolutionNotes: c.resolutionNotes ?? null,
+        resolvedAt: c.resolvedAt ?? null,
+        closedAt: c.closedAt ?? null,
+        reopenedAt: c.reopenedAt ?? null,
+        trackingToken: c.trackingToken ?? newId().replace(/-/g, '').slice(0, 24),
+      }));
+      this.data.assignments = this.data.assignments.map((a) => ({
+        ...a,
+        previousDepartmentId: a.previousDepartmentId ?? null,
+        assignedOfficerId: a.assignedOfficerId ?? null,
+        previousOfficerId: a.previousOfficerId ?? null,
+        reason: a.reason ?? a.notes ?? null,
+      }));
     } else {
       this.data = buildDemoSeedSnapshot();
       this.save();
@@ -141,6 +163,12 @@ export class LocalJsonRepository implements CivicPulseRepository {
   async findUserByAuthUid(authUid: string): Promise<User | null> {
     const u = this.data.users.find((x) => x.authUid === authUid);
     return u ? toPublicUser(u) : null;
+  }
+
+  async listUsers(organizationId: string): Promise<User[]> {
+    return this.data.users
+      .filter((u) => u.organizationId === organizationId && u.isActive)
+      .map(toPublicUser);
   }
 
   async createUser(input: CreateUserRecord): Promise<User> {
@@ -306,8 +334,17 @@ export class LocalJsonRepository implements CivicPulseRepository {
     if (filter.status) items = items.filter((c) => c.status === filter.status);
     if (filter.priority) items = items.filter((c) => c.priority === filter.priority);
     if (filter.departmentId) items = items.filter((c) => c.departmentId === filter.departmentId);
+    if (filter.assignedOfficerId) items = items.filter((c) => c.assignedOfficerId === filter.assignedOfficerId);
     if (filter.cityId) items = items.filter((c) => c.cityId === filter.cityId);
     if (filter.source) items = items.filter((c) => c.source === filter.source);
+    if (filter.from) {
+      const fromMs = Date.parse(filter.from);
+      if (!Number.isNaN(fromMs)) items = items.filter((c) => Date.parse(c.createdAt) >= fromMs);
+    }
+    if (filter.to) {
+      const toMs = Date.parse(filter.to);
+      if (!Number.isNaN(toMs)) items = items.filter((c) => Date.parse(c.createdAt) <= toMs + 86399999);
+    }
 
     const sortBy = filter.sortBy ?? 'createdAt';
     const dir = filter.sortOrder === 'asc' ? 1 : -1;
@@ -363,24 +400,41 @@ export class LocalJsonRepository implements CivicPulseRepository {
     const dept = complaint.departmentId
       ? this.data.departments.find((d) => d.id === complaint.departmentId) ?? null
       : null;
+    const officer = complaint.assignedOfficerId
+      ? this.data.users.find((u) => u.id === complaint.assignedOfficerId) ?? null
+      : null;
+    const incidentGroup = complaint.incidentGroupId
+      ? this.data.incidentGroups.find((g) => g.id === complaint.incidentGroupId) ?? null
+      : null;
     const citizenRaw = complaint.citizenId
       ? this.data.citizens.find((c) => c.id === complaint.citizenId) ?? null
       : null;
     const statusHistory = this.data.statusHistory
       .filter((h) => h.complaintId === complaint.id)
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    const deptNameMap = new Map(this.data.departments.map((d) => [d.id, d.name]));
+    const userNameMap = new Map(this.data.users.map((u) => [u.id, u.fullName]));
     const assignments = this.data.assignments
       .filter((a) => a.complaintId === complaint.id)
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map((a) => ({
+        ...a,
+        departmentName: deptNameMap.get(a.departmentId) ?? null,
+        previousDepartmentName: a.previousDepartmentId ? deptNameMap.get(a.previousDepartmentId) ?? null : null,
+        assignedOfficerName: a.assignedOfficerId ? userNameMap.get(a.assignedOfficerId) ?? null : null,
+        previousOfficerName: a.previousOfficerId ? userNameMap.get(a.previousOfficerId) ?? null : null,
+      }));
     const relatedSet = new Set(complaint.possibleDuplicateIds);
     const relatedComplaints = this.data.complaints
       .filter(
         (c) =>
           c.organizationId === organizationId &&
           c.id !== complaint.id &&
-          (relatedSet.has(c.id) || (complaint.clusterId && c.clusterId === complaint.clusterId))
+          (relatedSet.has(c.id) ||
+            (complaint.incidentGroupId && c.incidentGroupId === complaint.incidentGroupId) ||
+            (complaint.clusterId && c.clusterId === complaint.clusterId))
       )
-      .slice(0, 6)
+      .slice(0, 10)
       .map((c) => ({
         id: c.id,
         ticketId: c.ticketId,
@@ -402,6 +456,8 @@ export class LocalJsonRepository implements CivicPulseRepository {
       cityName: city?.name ?? null,
       departmentName: dept?.name ?? null,
       departmentCode: dept?.code ?? null,
+      assignedOfficerName: officer?.fullName ?? null,
+      incidentGroup,
       citizen: citizenRaw ? toPublicCitizen(citizenRaw) : null,
       statusHistory,
       assignments,
@@ -423,6 +479,13 @@ export class LocalJsonRepository implements CivicPulseRepository {
     );
     const complaint: Complaint = {
       ...rest,
+      assignedOfficerId: rest.assignedOfficerId ?? null,
+      incidentGroupId: rest.incidentGroupId ?? null,
+      resolutionNotes: rest.resolutionNotes ?? null,
+      resolvedAt: rest.resolvedAt ?? null,
+      closedAt: rest.closedAt ?? null,
+      reopenedAt: rest.reopenedAt ?? null,
+      trackingToken: rest.trackingToken ?? newId().replace(/-/g, '').slice(0, 24),
       id: newId(),
       ticketId,
       createdAt: now,
@@ -445,6 +508,8 @@ export class LocalJsonRepository implements CivicPulseRepository {
         | 'priority'
         | 'status'
         | 'departmentId'
+        | 'assignedOfficerId'
+        | 'incidentGroupId'
         | 'clusterId'
         | 'locationText'
         | 'landmark'
@@ -453,6 +518,10 @@ export class LocalJsonRepository implements CivicPulseRepository {
         | 'aiSummary'
         | 'duplicateOfId'
         | 'possibleDuplicateIds'
+        | 'resolutionNotes'
+        | 'resolvedAt'
+        | 'closedAt'
+        | 'reopenedAt'
       >
     >
   ): Promise<Complaint | null> {
@@ -463,12 +532,21 @@ export class LocalJsonRepository implements CivicPulseRepository {
     return { ...complaint };
   }
 
+  async findComplaintByTicketIdGlobal(ticketId: string): Promise<Complaint | null> {
+    const upper = ticketId.trim().toUpperCase();
+    const found = this.data.complaints.find((c) => c.ticketId.toUpperCase() === upper);
+    return found ? { ...found, possibleDuplicateIds: [...found.possibleDuplicateIds] } : null;
+  }
+
   async deleteComplaint(organizationId: string, id: string): Promise<boolean> {
     const idx = this.data.complaints.findIndex((c) => c.organizationId === organizationId && c.id === id);
     if (idx === -1) return false;
     this.data.complaints.splice(idx, 1);
     this.data.statusHistory = this.data.statusHistory.filter((h) => h.complaintId !== id);
     this.data.assignments = this.data.assignments.filter((a) => a.complaintId !== id);
+    this.data.duplicateSuggestions = this.data.duplicateSuggestions.filter(
+      (s) => s.primaryComplaintId !== id && s.candidateComplaintId !== id
+    );
     this.save();
     return true;
   }
@@ -486,7 +564,18 @@ export class LocalJsonRepository implements CivicPulseRepository {
     return entry;
   }
 
-  async addAssignment(input: Omit<Assignment, 'id' | 'createdAt'>): Promise<Assignment> {
+  async listStatusHistory(complaintId: string): Promise<ComplaintStatusHistoryEntry[]> {
+    return this.data.statusHistory
+      .filter((h) => h.complaintId === complaintId)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
+
+  async addAssignment(
+    input: Omit<
+      Assignment,
+      'id' | 'createdAt' | 'departmentName' | 'previousDepartmentName' | 'assignedOfficerName' | 'previousOfficerName'
+    >
+  ): Promise<Assignment> {
     const entry: Assignment = {
       ...input,
       id: newId(),
@@ -495,6 +584,154 @@ export class LocalJsonRepository implements CivicPulseRepository {
     this.data.assignments.push(entry);
     this.save();
     return entry;
+  }
+
+  async listAssignments(complaintId: string): Promise<Assignment[]> {
+    const deptNameMap = new Map(this.data.departments.map((d) => [d.id, d.name]));
+    const userNameMap = new Map(this.data.users.map((u) => [u.id, u.fullName]));
+    return this.data.assignments
+      .filter((a) => a.complaintId === complaintId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map((a) => ({
+        ...a,
+        departmentName: deptNameMap.get(a.departmentId) ?? null,
+        previousDepartmentName: a.previousDepartmentId ? deptNameMap.get(a.previousDepartmentId) ?? null : null,
+        assignedOfficerName: a.assignedOfficerId ? userNameMap.get(a.assignedOfficerId) ?? null : null,
+        previousOfficerName: a.previousOfficerId ? userNameMap.get(a.previousOfficerId) ?? null : null,
+      }));
+  }
+
+  async listIncidentGroups(organizationId: string): Promise<IncidentGroup[]> {
+    return this.data.incidentGroups
+      .filter((g) => g.organizationId === organizationId)
+      .sort((a, b) => b.lastReportedAt.localeCompare(a.lastReportedAt))
+      .map((g) => ({
+        ...g,
+        complaints: this.data.complaints
+          .filter((c) => c.incidentGroupId === g.id)
+          .map((c) => ({
+            id: c.id,
+            ticketId: c.ticketId,
+            title: c.title,
+            category: c.category,
+            status: c.status,
+            priority: c.priority,
+            locationText: c.locationText,
+            createdAt: c.createdAt,
+          })),
+      }));
+  }
+
+  async getIncidentGroupById(organizationId: string, id: string): Promise<IncidentGroup | null> {
+    const g = this.data.incidentGroups.find((x) => x.organizationId === organizationId && x.id === id);
+    if (!g) return null;
+    return {
+      ...g,
+      complaints: this.data.complaints
+        .filter((c) => c.incidentGroupId === g.id)
+        .map((c) => ({
+          id: c.id,
+          ticketId: c.ticketId,
+          title: c.title,
+          category: c.category,
+          status: c.status,
+          priority: c.priority,
+          locationText: c.locationText,
+          createdAt: c.createdAt,
+        })),
+    };
+  }
+
+  async createIncidentGroup(
+    input: Omit<IncidentGroup, 'id' | 'createdAt' | 'updatedAt' | 'complaints'>
+  ): Promise<IncidentGroup> {
+    const now = new Date().toISOString();
+    const created: IncidentGroup = { ...input, id: newId(), createdAt: now, updatedAt: now };
+    this.data.incidentGroups.push(created);
+    this.save();
+    return created;
+  }
+
+  async updateIncidentGroup(
+    organizationId: string,
+    id: string,
+    patch: Partial<
+      Pick<IncidentGroup, 'title' | 'status' | 'reportCount' | 'firstReportedAt' | 'lastReportedAt' | 'primaryComplaintId'>
+    >
+  ): Promise<IncidentGroup | null> {
+    const g = this.data.incidentGroups.find((x) => x.organizationId === organizationId && x.id === id);
+    if (!g) return null;
+    Object.assign(g, patch, { updatedAt: new Date().toISOString() });
+    this.save();
+    return { ...g };
+  }
+
+  async listDuplicateSuggestions(
+    organizationId: string,
+    decision?: 'pending' | 'approved' | 'rejected'
+  ): Promise<DuplicateSuggestion[]> {
+    const cMap = new Map(this.data.complaints.map((c) => [c.id, c]));
+    return this.data.duplicateSuggestions
+      .filter((s) => s.organizationId === organizationId && (!decision || s.decision === decision))
+      .sort((a, b) => b.similarityScore - a.similarityScore)
+      .map((s) => {
+        const p = cMap.get(s.primaryComplaintId);
+        const c = cMap.get(s.candidateComplaintId);
+        return {
+          ...s,
+          primaryComplaint: p
+            ? { id: p.id, ticketId: p.ticketId, title: p.title, category: p.category, status: p.status, priority: p.priority, locationText: p.locationText, createdAt: p.createdAt }
+            : undefined,
+          candidateComplaint: c
+            ? { id: c.id, ticketId: c.ticketId, title: c.title, category: c.category, status: c.status, priority: c.priority, locationText: c.locationText, createdAt: c.createdAt }
+            : undefined,
+        };
+      });
+  }
+
+  async upsertDuplicateSuggestion(
+    input: Omit<DuplicateSuggestion, 'id' | 'createdAt' | 'decidedAt' | 'decidedByUserId' | 'primaryComplaint' | 'candidateComplaint'>
+  ): Promise<DuplicateSuggestion> {
+    const existing = this.data.duplicateSuggestions.find(
+      (s) =>
+        s.organizationId === input.organizationId &&
+        ((s.primaryComplaintId === input.primaryComplaintId && s.candidateComplaintId === input.candidateComplaintId) ||
+          (s.primaryComplaintId === input.candidateComplaintId && s.candidateComplaintId === input.primaryComplaintId))
+    );
+    if (existing) {
+      if (existing.decision === 'pending') {
+        existing.similarityScore = input.similarityScore;
+        existing.distanceMeters = input.distanceMeters;
+        existing.reason = input.reason;
+        this.save();
+      }
+      return { ...existing };
+    }
+    const created: DuplicateSuggestion = {
+      ...input,
+      id: newId(),
+      decidedByUserId: null,
+      decidedAt: null,
+      createdAt: new Date().toISOString(),
+    };
+    this.data.duplicateSuggestions.push(created);
+    this.save();
+    return created;
+  }
+
+  async updateDuplicateSuggestionDecision(
+    organizationId: string,
+    id: string,
+    decision: 'approved' | 'rejected',
+    decidedByUserId: string
+  ): Promise<DuplicateSuggestion | null> {
+    const s = this.data.duplicateSuggestions.find((x) => x.organizationId === organizationId && x.id === id);
+    if (!s) return null;
+    s.decision = decision;
+    s.decidedByUserId = decidedByUserId;
+    s.decidedAt = new Date().toISOString();
+    this.save();
+    return { ...s };
   }
 
   async listClusters(organizationId: string): Promise<IssueCluster[]> {

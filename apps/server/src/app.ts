@@ -12,7 +12,9 @@ import { citizensRouter } from './routes/citizens.js';
 import { complaintsRouter } from './routes/complaints.js';
 import { departmentsRouter } from './routes/departments.js';
 import { healthRouter } from './routes/health.js';
+import { incidentsRouter } from './routes/incidents.js';
 import { settingsRouter } from './routes/settings.js';
+import { trackingRouter } from './routes/tracking.js';
 import { voiceRouter } from './routes/voice.js';
 
 export function createApp() {
@@ -60,6 +62,8 @@ export function createApp() {
   app.use('/api/citizens', citizensRouter);
   app.use('/api/analytics', analyticsRouter);
   app.use('/api/ai', aiRouter);
+  app.use('/api/incidents', incidentsRouter);
+  app.use('/api/track', trackingRouter);
   app.use('/api/voice', voiceRouter);
   app.use('/api/settings', settingsRouter);
 

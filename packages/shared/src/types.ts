@@ -89,6 +89,8 @@ export interface Complaint {
   cityId: string | null;
   citizenId: string | null;
   departmentId: string | null;
+  assignedOfficerId: string | null;
+  incidentGroupId: string | null;
   clusterId: string | null;
   title: string;
   description: string;
@@ -109,6 +111,11 @@ export interface Complaint {
   duplicateOfId: string | null;
   possibleDuplicateIds: string[];
   isEmergencyFlagged: boolean;
+  resolutionNotes: string | null;
+  resolvedAt: string | null;
+  closedAt: string | null;
+  reopenedAt: string | null;
+  trackingToken: string | null;
   isDemo: boolean;
   createdAt: string;
   updatedAt: string;
@@ -118,6 +125,8 @@ export interface ComplaintDetail extends Complaint {
   cityName: string | null;
   departmentName: string | null;
   departmentCode: string | null;
+  assignedOfficerName: string | null;
+  incidentGroup: IncidentGroup | null;
   citizen: Citizen | null;
   statusHistory: ComplaintStatusHistoryEntry[];
   assignments: Assignment[];
@@ -131,10 +140,75 @@ export interface Assignment {
   organizationId: string;
   complaintId: string;
   departmentId: string;
+  previousDepartmentId: string | null;
+  assignedOfficerId: string | null;
+  previousOfficerId: string | null;
   assignedByUserId: string | null;
   assignedBySource: 'admin' | 'ai_tool' | 'system';
+  reason: string | null;
   notes: string | null;
   createdAt: string;
+  departmentName?: string | null;
+  previousDepartmentName?: string | null;
+  assignedOfficerName?: string | null;
+  previousOfficerName?: string | null;
+}
+
+export interface IncidentGroup {
+  id: string;
+  organizationId: string;
+  primaryComplaintId: string | null;
+  title: string;
+  category: ComplaintCategory;
+  locationText: string;
+  latitude: number | null;
+  longitude: number | null;
+  status: 'open' | 'in_progress' | 'resolved' | 'closed';
+  reportCount: number;
+  firstReportedAt: string;
+  lastReportedAt: string;
+  isDemo: boolean;
+  createdAt: string;
+  updatedAt: string;
+  complaints?: Pick<Complaint, 'id' | 'ticketId' | 'title' | 'category' | 'status' | 'priority' | 'locationText' | 'createdAt'>[];
+}
+
+export interface DuplicateSuggestion {
+  id: string;
+  organizationId: string;
+  primaryComplaintId: string;
+  candidateComplaintId: string;
+  similarityScore: number;
+  distanceMeters: number | null;
+  reason: string;
+  decision: 'pending' | 'approved' | 'rejected';
+  decidedByUserId: string | null;
+  decidedAt: string | null;
+  createdAt: string;
+  primaryComplaint?: Pick<Complaint, 'id' | 'ticketId' | 'title' | 'category' | 'status' | 'priority' | 'locationText' | 'createdAt'>;
+  candidateComplaint?: Pick<Complaint, 'id' | 'ticketId' | 'title' | 'category' | 'status' | 'priority' | 'locationText' | 'createdAt'>;
+}
+
+export interface PublicTrackingView {
+  ticketId: string;
+  title: string;
+  category: ComplaintCategory;
+  priority: ComplaintPriority;
+  status: ComplaintStatus;
+  locationArea: string;
+  departmentName: string | null;
+  submittedAt: string;
+  lastUpdatedAt: string;
+  resolvedAt: string | null;
+  closedAt: string | null;
+  resolutionNotes: string | null;
+  timeline: Array<{
+    status: ComplaintStatus;
+    label: string;
+    reason: string | null;
+    timestamp: string;
+  }>;
+  isDemo: boolean;
 }
 
 export interface ComplaintStatusHistoryEntry {
@@ -257,18 +331,37 @@ export interface VoiceStateSnapshot {
 
 export interface AnalyticsOverview {
   totalComplaints: number;
+  openComplaints: number;
   pendingComplaints: number;
   inProgressComplaints: number;
   resolvedComplaints: number;
+  closedComplaints: number;
+  reopenedComplaints: number;
   rejectedComplaints: number;
   urgentComplaints: number;
   emergencyFlagged: number;
+  duplicateComplaintCount: number;
+  avgResolutionHours: number | null;
   totalCalls: number;
   activeDepartments: number;
   resolutionRate: number;
   isDemoData: boolean;
   dataModeLabel: string;
   recentComplaints: Complaint[];
+}
+
+export interface DepartmentAnalyticsStat {
+  departmentId: string;
+  code: string;
+  name: string;
+  slaHours: number;
+  totalAssigned: number;
+  openCount: number;
+  resolvedCount: number;
+  overdueCount: number;
+  avgResolutionHours: number | null;
+  resolutionRate: number;
+  sampleSizeWarning: boolean;
 }
 
 export interface CategoryStat {

@@ -797,8 +797,28 @@ export function buildDemoSeedSnapshot(): LocalDatabaseSnapshot {
     departments,
     citizens,
     issueClusters: clusters,
-    complaints,
-    assignments,
+    incidentGroups: [],
+    duplicateSuggestions: [],
+    complaints: complaints.map((c, idx) => ({
+      ...c,
+      assignedOfficerId: c.status === 'in_progress' ? users[1].id : null,
+      incidentGroupId: null,
+      resolutionNotes:
+        c.status === 'resolved'
+          ? 'Field team verified completion and cleared the issue (demo seed).'
+          : null,
+      resolvedAt: c.status === 'resolved' ? c.updatedAt : null,
+      closedAt: null,
+      reopenedAt: null,
+      trackingToken: `demo-track-${String(idx + 1).padStart(4, '0')}`,
+    })),
+    assignments: assignments.map((a) => ({
+      ...a,
+      previousDepartmentId: null,
+      assignedOfficerId: null,
+      previousOfficerId: null,
+      reason: 'Initial automated category routing (demo seed).',
+    })),
     callSessions,
     conversationMessages,
     statusHistory,

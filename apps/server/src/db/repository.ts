@@ -13,6 +13,8 @@ import type {
   ConversationMessage,
   Department,
   DepartmentWithStats,
+  DuplicateSuggestion,
+  IncidentGroup,
   IssueCluster,
   Organization,
   PaginatedResult,
@@ -47,6 +49,7 @@ export interface CivicPulseRepository {
   findUserByEmail(email: string): Promise<StoredUser | null>;
   findUserById(id: string): Promise<User | null>;
   findUserByAuthUid(authUid: string): Promise<User | null>;
+  listUsers(organizationId: string): Promise<User[]>;
   createUser(input: CreateUserRecord): Promise<User>;
 
   // Departments
@@ -92,6 +95,8 @@ export interface CivicPulseRepository {
         | 'priority'
         | 'status'
         | 'departmentId'
+        | 'assignedOfficerId'
+        | 'incidentGroupId'
         | 'clusterId'
         | 'locationText'
         | 'landmark'
@@ -100,14 +105,43 @@ export interface CivicPulseRepository {
         | 'aiSummary'
         | 'duplicateOfId'
         | 'possibleDuplicateIds'
+        | 'resolutionNotes'
+        | 'resolvedAt'
+        | 'closedAt'
+        | 'reopenedAt'
       >
     >
   ): Promise<Complaint | null>;
   deleteComplaint(organizationId: string, id: string): Promise<boolean>;
 
+  // Public ticket tracking (no auth required; returns minimal safe fields)
+  findComplaintByTicketIdGlobal(ticketId: string): Promise<Complaint | null>;
+
   // History & Assignments
   addStatusHistory(input: Omit<ComplaintStatusHistoryEntry, 'id' | 'createdAt'>): Promise<ComplaintStatusHistoryEntry>;
-  addAssignment(input: Omit<Assignment, 'id' | 'createdAt'>): Promise<Assignment>;
+  listStatusHistory(complaintId: string): Promise<ComplaintStatusHistoryEntry[]>;
+  addAssignment(input: Omit<Assignment, 'id' | 'createdAt' | 'departmentName' | 'previousDepartmentName' | 'assignedOfficerName' | 'previousOfficerName'>): Promise<Assignment>;
+  listAssignments(complaintId: string): Promise<Assignment[]>;
+
+  // Incident Groups & Duplicate Suggestions
+  listIncidentGroups(organizationId: string): Promise<IncidentGroup[]>;
+  getIncidentGroupById(organizationId: string, id: string): Promise<IncidentGroup | null>;
+  createIncidentGroup(input: Omit<IncidentGroup, 'id' | 'createdAt' | 'updatedAt' | 'complaints'>): Promise<IncidentGroup>;
+  updateIncidentGroup(
+    organizationId: string,
+    id: string,
+    patch: Partial<Pick<IncidentGroup, 'title' | 'status' | 'reportCount' | 'firstReportedAt' | 'lastReportedAt' | 'primaryComplaintId'>>
+  ): Promise<IncidentGroup | null>;
+  listDuplicateSuggestions(organizationId: string, decision?: 'pending' | 'approved' | 'rejected'): Promise<DuplicateSuggestion[]>;
+  upsertDuplicateSuggestion(
+    input: Omit<DuplicateSuggestion, 'id' | 'createdAt' | 'decidedAt' | 'decidedByUserId' | 'primaryComplaint' | 'candidateComplaint'>
+  ): Promise<DuplicateSuggestion>;
+  updateDuplicateSuggestionDecision(
+    organizationId: string,
+    id: string,
+    decision: 'approved' | 'rejected',
+    decidedByUserId: string
+  ): Promise<DuplicateSuggestion | null>;
 
   // Clusters
   listClusters(organizationId: string): Promise<IssueCluster[]>;

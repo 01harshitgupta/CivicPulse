@@ -17,6 +17,8 @@ export const COMPLAINT_STATUSES = [
   'assigned',
   'in_progress',
   'resolved',
+  'closed',
+  'reopened',
   'rejected',
 ] as const;
 
@@ -153,40 +155,52 @@ export const STATUS_META: Record<
   { label: string; color: string; bgClass: string; description: string }
 > = {
   reported: {
-    label: 'Reported',
+    label: 'Submitted',
     color: '#0369a1',
     bgClass: 'bg-sky-50 text-sky-900 border-sky-200',
-    description: 'Newly logged from voice or web and awaiting triage.',
+    description: 'Newly logged from voice or web and awaiting acknowledgment.',
   },
   under_review: {
-    label: 'Under Review',
+    label: 'Acknowledged',
     color: '#6d28d9',
     bgClass: 'bg-violet-50 text-violet-900 border-violet-200',
-    description: 'Being verified by an operations coordinator.',
+    description: 'Acknowledged and under review by an operations coordinator.',
   },
   assigned: {
     label: 'Assigned',
     color: '#4338ca',
     bgClass: 'bg-indigo-50 text-indigo-900 border-indigo-200',
-    description: 'Routed to a responsible municipal department.',
+    description: 'Routed to a responsible municipal department or officer.',
   },
   in_progress: {
     label: 'In Progress',
     color: '#b45309',
     bgClass: 'bg-amber-50 text-amber-900 border-amber-200',
-    description: 'Field crew or department team is actively working.',
+    description: 'Field crew or assigned officer is actively working.',
   },
   resolved: {
     label: 'Resolved',
     color: '#047857',
     bgClass: 'bg-emerald-50 text-emerald-900 border-emerald-200',
-    description: 'Marked resolved by an authorized administrator.',
+    description: 'Marked resolved by an authorized administrator with resolution notes.',
+  },
+  closed: {
+    label: 'Closed',
+    color: '#334155',
+    bgClass: 'bg-slate-100 text-slate-800 border-slate-300',
+    description: 'Verified and formally closed.',
+  },
+  reopened: {
+    label: 'Reopened',
+    color: '#c2410c',
+    bgClass: 'bg-orange-50 text-orange-900 border-orange-200',
+    description: 'Reopened after resolution or closure for additional action.',
   },
   rejected: {
     label: 'Rejected',
     color: '#b91c1c',
     bgClass: 'bg-red-50 text-red-900 border-red-200',
-    description: 'Closed as duplicate, invalid, or out of jurisdiction.',
+    description: 'Closed as invalid, duplicate, or out of jurisdiction.',
   },
 };
 
@@ -221,19 +235,21 @@ export const PRIORITY_META: Record<
 };
 
 /**
- * Valid status transition graph.
- * Note: AI agents are explicitly forbidden from transitioning to 'resolved' or 'rejected'.
+ * Valid complaint lifecycle transition graph.
+ * Note: AI agents are explicitly forbidden from transitioning to 'resolved', 'closed', 'reopened', or 'rejected'.
  */
 export const ALLOWED_STATUS_TRANSITIONS: Record<ComplaintStatus, ComplaintStatus[]> = {
   reported: ['under_review', 'assigned', 'in_progress', 'rejected'],
-  under_review: ['assigned', 'in_progress', 'resolved', 'rejected'],
+  under_review: ['assigned', 'in_progress', 'rejected'],
   assigned: ['under_review', 'in_progress', 'resolved', 'rejected'],
   in_progress: ['assigned', 'under_review', 'resolved', 'rejected'],
-  resolved: ['under_review', 'in_progress'],
-  rejected: ['under_review'],
+  resolved: ['closed', 'reopened'],
+  closed: ['reopened'],
+  reopened: ['under_review', 'assigned', 'in_progress', 'rejected'],
+  rejected: ['under_review', 'reopened'],
 };
 
-export const AI_FORBIDDEN_STATUSES: ComplaintStatus[] = ['resolved', 'rejected'];
+export const AI_FORBIDDEN_STATUSES: ComplaintStatus[] = ['resolved', 'closed', 'reopened', 'rejected'];
 
 export const EMERGENCY_KEYWORDS = {
   en: [

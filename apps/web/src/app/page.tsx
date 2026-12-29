@@ -99,6 +99,9 @@ export default function LandingPage() {
             <a href="#stack" className="hover:text-ink-950 transition">Architecture</a>
           </nav>
           <div className="flex items-center gap-2.5">
+            <Link href="/track" className="btn-ghost hidden sm:inline-flex py-1.5 px-3 text-xs">
+              Track Ticket
+            </Link>
             <Link href="/voice-demo" className="btn-secondary hidden sm:inline-flex py-1.5 px-3 text-xs">
               Voice Demo
             </Link>

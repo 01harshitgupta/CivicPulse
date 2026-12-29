@@ -15,23 +15,34 @@ import {
   type DepartmentWithStats,
   type PaginatedResult,
 } from '@civicpulse/shared';
-import { ArrowUpDown, ChevronLeft, ChevronRight, Plus, Search, Sparkles, X } from 'lucide-react';
+import { ArrowUpDown, ChevronLeft, ChevronRight, Link2, Plus, Search, Sparkles, X } from 'lucide-react';
 import { CategoryBadge, PriorityBadge, StatusBadge } from '@/components/ui/Badges';
 import { apiRequest } from '@/lib/api';
 import { formatRelativeDate } from '@/lib/utils';
 
+interface OfficerOption {
+  id: string;
+  fullName: string;
+  role: string;
+}
+
 export default function ComplaintsPage() {
   const [data, setData] = useState<PaginatedResult<Complaint> | null>(null);
   const [departments, setDepartments] = useState<DepartmentWithStats[]>([]);
+  const [officers, setOfficers] = useState<OfficerOption[]>([]);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
   const [status, setStatus] = useState('');
   const [priority, setPriority] = useState('');
   const [departmentId, setDepartmentId] = useState('');
-  const [sortBy, setSortBy] = useState<'createdAt' | 'priority' | 'status' | 'ticketId'>('createdAt');
+  const [assignedOfficerId, setAssignedOfficerId] = useState('');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+  const [sortBy, setSortBy] = useState<'createdAt' | 'updatedAt' | 'priority' | 'status' | 'ticketId'>('createdAt');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
 
   const [desc, setDesc] = useState('');
@@ -47,6 +58,7 @@ export default function ComplaintsPage() {
 
   const fetchComplaints = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const params = new URLSearchParams();
       if (search.trim()) params.set('search', search.trim());
@@ -54,6 +66,9 @@ export default function ComplaintsPage() {
       if (status) params.set('status', status);
       if (priority) params.set('priority', priority);
       if (departmentId) params.set('departmentId', departmentId);
+      if (assignedOfficerId) params.set('assignedOfficerId', assignedOfficerId);
+      if (fromDate) params.set('from', fromDate);
+      if (toDate) params.set('to', toDate);
       params.set('sortBy', sortBy);
       params.set('sortOrder', sortOrder);
       params.set('page', String(page));
@@ -61,19 +76,55 @@ export default function ComplaintsPage() {
 
       const res = await apiRequest<PaginatedResult<Complaint>>(`/api/complaints?${params.toString()}`);
       setData(res);
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Failed to load complaints.');
     } finally {
       setLoading(false);
     }
-  }, [search, category, status, priority, departmentId, sortBy, sortOrder, page]);
+  }, [search, category, status, priority, departmentId, assignedOfficerId, fromDate, toDate, sortBy, sortOrder, page]);
 
   useEffect(() => {
-    apiRequest<{ data: DepartmentWithStats[] }>('/api/departments').then((r) => setDepartments(r.data));
+    Promise.all([
+      apiRequest<{ data: DepartmentWithStats[] }>('/api/departments'),
+      apiRequest<{ data: OfficerOption[] }>('/api/complaints/meta/officers'),
+    ])
+      .then(([deptsRes, officersRes]) => {
+        setDepartments(deptsRes.data);
+        setOfficers(officersRes.data);
+      })
+      .catch(() => {
+        // Non-fatal metadata load
+      });
   }, []);
 
   useEffect(() => {
     const timer = setTimeout(fetchComplaints, 180);
     return () => clearTimeout(timer);
   }, [fetchComplaints]);
+
+  const toggleSort = (field: 'createdAt' | 'updatedAt' | 'priority' | 'status' | 'ticketId') => {
+    if (sortBy === field) {
+      setSortOrder((o) => (o === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortBy(field);
+      setSortOrder('desc');
+    }
+    setPage(1);
+  };
+
+  const resetFilters = () => {
+    setSearch('');
+    setCategory('');
+    setStatus('');
+    setPriority('');
+    setDepartmentId('');
+    setAssignedOfficerId('');
+    setFromDate('');
+    setToDate('');
+    setPage(1);
+  };
+
+  const hasFilters = Boolean(search || category || status || priority || departmentId || assignedOfficerId || fromDate || toDate);
 
   const runAiPreview = async () => {
     if (desc.trim().length < 5) return;
@@ -123,6 +174,7 @@ export default function ComplaintsPage() {
   };
 
   const deptNameMap = new Map(departments.map((d) => [d.id, d.name]));
+  const officerNameMap = new Map(officers.map((o) => [o.id, o.fullName]));
 
   return (
     <div className="space-y-5">
@@ -130,7 +182,7 @@ export default function ComplaintsPage() {
         <div>
           <div className="label-overline text-civic-600">Case Registry</div>
           <h1 className="font-serif text-3xl font-medium text-ink-950 mt-1">Complaints</h1>
-          <p className="text-sm text-ink-600 mt-1">Search, filter, sort, create, and route civic reports.</p>
+          <p className="text-sm text-ink-600 mt-1">Search, filter, assign officers, track lifecycle transitions, and audit every civic ticket.</p>
         </div>
         <button type="button" onClick={() => setModalOpen(true)} className="btn-primary text-xs py-2">
           <Plus className="h-4 w-4" />
@@ -138,57 +190,93 @@ export default function ComplaintsPage() {
         </button>
       </div>
 
-      <div className="surface-card p-3.5 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-6">
-        <div className="relative lg:col-span-2">
-          <Search className="h-4 w-4 text-ink-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-            placeholder="Search ticket ID, description, location…"
-            className="input-field pl-9 py-1.5 text-xs"
-          />
+      <div className="surface-card p-3.5 space-y-2.5">
+        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-6">
+          <div className="relative lg:col-span-2">
+            <Search className="h-4 w-4 text-ink-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+              placeholder="Search ticket ID, description, location…"
+              className="input-field pl-9 py-1.5 text-xs"
+            />
+          </div>
+          <select value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }} className="input-field py-1.5 text-xs">
+            <option value="">All Categories</option>
+            {COMPLAINT_CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_META[c].label}</option>)}
+          </select>
+          <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className="input-field py-1.5 text-xs">
+            <option value="">All Statuses</option>
+            {COMPLAINT_STATUSES.map((s) => <option key={s} value={s}>{STATUS_META[s].label}</option>)}
+          </select>
+          <select value={priority} onChange={(e) => { setPriority(e.target.value); setPage(1); }} className="input-field py-1.5 text-xs">
+            <option value="">All Urgencies</option>
+            {COMPLAINT_PRIORITIES.map((p) => <option key={p} value={p}>{p.toUpperCase()}</option>)}
+          </select>
+          <select value={departmentId} onChange={(e) => { setDepartmentId(e.target.value); setPage(1); }} className="input-field py-1.5 text-xs">
+            <option value="">All Departments</option>
+            {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+          </select>
         </div>
-        <select value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }} className="input-field py-1.5 text-xs">
-          <option value="">All Categories</option>
-          {COMPLAINT_CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_META[c].label}</option>)}
-        </select>
-        <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className="input-field py-1.5 text-xs">
-          <option value="">All Statuses</option>
-          {COMPLAINT_STATUSES.map((s) => <option key={s} value={s}>{STATUS_META[s].label}</option>)}
-        </select>
-        <select value={priority} onChange={(e) => { setPriority(e.target.value); setPage(1); }} className="input-field py-1.5 text-xs">
-          <option value="">All Priorities</option>
-          {COMPLAINT_PRIORITIES.map((p) => <option key={p} value={p}>{p.toUpperCase()}</option>)}
-        </select>
-        <select value={departmentId} onChange={(e) => { setDepartmentId(e.target.value); setPage(1); }} className="input-field py-1.5 text-xs">
-          <option value="">All Departments</option>
-          {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-        </select>
+
+        <div className="flex flex-wrap items-center gap-2.5 pt-1 border-t border-paper-200">
+          <select value={assignedOfficerId} onChange={(e) => { setAssignedOfficerId(e.target.value); setPage(1); }} className="input-field py-1 text-xs w-auto min-w-[160px]">
+            <option value="">All Officers</option>
+            {officers.map((o) => <option key={o.id} value={o.id}>{o.fullName}</option>)}
+          </select>
+          <div className="flex items-center gap-1.5 text-[11px] text-ink-500 font-mono">
+            <span>From</span>
+            <input type="date" value={fromDate} onChange={(e) => { setFromDate(e.target.value); setPage(1); }} className="input-field py-1 px-2 text-xs w-auto" />
+          </div>
+          <div className="flex items-center gap-1.5 text-[11px] text-ink-500 font-mono">
+            <span>To</span>
+            <input type="date" value={toDate} onChange={(e) => { setToDate(e.target.value); setPage(1); }} className="input-field py-1 px-2 text-xs w-auto" />
+          </div>
+          {hasFilters && (
+            <button type="button" onClick={resetFilters} className="btn-ghost text-xs py-1 px-2 ml-auto text-civic-700">
+              Clear Filters
+            </button>
+          )}
+        </div>
       </div>
+
+      {loadError && (
+        <div className="rounded-md border border-red-300 bg-red-50 px-4 py-3 text-xs text-red-900">{loadError}</div>
+      )}
 
       <div className="surface-card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="border-b border-paper-300 bg-paper-50 text-ink-500 uppercase tracking-wider text-[10px]">
               <tr>
-                <th className="px-4 py-3 font-semibold">
-                  <button type="button" className="inline-flex items-center gap-1 hover:text-ink-950" onClick={() => { setSortBy('ticketId'); setSortOrder((o) => (o === 'asc' ? 'desc' : 'asc')); }}>
+                <th className="px-3.5 py-3 font-semibold">
+                  <button type="button" className="inline-flex items-center gap-1 hover:text-ink-950" onClick={() => toggleSort('ticketId')}>
                     Ticket <ArrowUpDown className="h-3 w-3" />
                   </button>
                 </th>
-                <th className="px-4 py-3 font-semibold">Issue &amp; Location</th>
-                <th className="px-4 py-3 font-semibold">Category</th>
-                <th className="px-4 py-3 font-semibold">
-                  <button type="button" className="inline-flex items-center gap-1 hover:text-ink-950" onClick={() => { setSortBy('priority'); setSortOrder((o) => (o === 'asc' ? 'desc' : 'asc')); }}>
-                    Priority <ArrowUpDown className="h-3 w-3" />
+                <th className="px-3.5 py-3 font-semibold">Issue &amp; Location</th>
+                <th className="px-3.5 py-3 font-semibold">Category</th>
+                <th className="px-3.5 py-3 font-semibold">
+                  <button type="button" className="inline-flex items-center gap-1 hover:text-ink-950" onClick={() => toggleSort('priority')}>
+                    Urgency <ArrowUpDown className="h-3 w-3" />
                   </button>
                 </th>
-                <th className="px-4 py-3 font-semibold">Department</th>
-                <th className="px-4 py-3 font-semibold">Status</th>
-                <th className="px-4 py-3 font-semibold">
-                  <button type="button" className="inline-flex items-center gap-1 hover:text-ink-950" onClick={() => { setSortBy('createdAt'); setSortOrder((o) => (o === 'asc' ? 'desc' : 'asc')); }}>
+                <th className="px-3.5 py-3 font-semibold">Department</th>
+                <th className="px-3.5 py-3 font-semibold">Officer</th>
+                <th className="px-3.5 py-3 font-semibold">
+                  <button type="button" className="inline-flex items-center gap-1 hover:text-ink-950" onClick={() => toggleSort('status')}>
+                    Status <ArrowUpDown className="h-3 w-3" />
+                  </button>
+                </th>
+                <th className="px-3.5 py-3 font-semibold">
+                  <button type="button" className="inline-flex items-center gap-1 hover:text-ink-950" onClick={() => toggleSort('createdAt')}>
                     Created <ArrowUpDown className="h-3 w-3" />
+                  </button>
+                </th>
+                <th className="px-3.5 py-3 font-semibold">
+                  <button type="button" className="inline-flex items-center gap-1 hover:text-ink-950" onClick={() => toggleSort('updatedAt')}>
+                    Updated <ArrowUpDown className="h-3 w-3" />
                   </button>
                 </th>
               </tr>
@@ -196,32 +284,43 @@ export default function ComplaintsPage() {
             <tbody className="divide-y divide-paper-200">
               {loading ? (
                 [...Array(5)].map((_, i) => (
-                  <tr key={i}><td colSpan={7} className="px-4 py-4"><div className="h-4 bg-paper-200 rounded animate-pulse" /></td></tr>
+                  <tr key={i}><td colSpan={9} className="px-4 py-4"><div className="h-4 bg-paper-200 rounded animate-pulse" /></td></tr>
                 ))
               ) : !data || data.data.length === 0 ? (
-                <tr><td colSpan={7} className="px-4 py-12 text-center text-ink-500">No complaints match your filters.</td></tr>
+                <tr><td colSpan={9} className="px-4 py-12 text-center text-ink-500">No complaints match your filters.</td></tr>
               ) : (
                 data.data.map((c) => (
                   <tr key={c.id} className="hover:bg-paper-50 transition">
-                    <td className="px-4 py-3.5 whitespace-nowrap">
+                    <td className="px-3.5 py-3.5 whitespace-nowrap">
                       <Link href={`/dashboard/complaints/${c.id}`} className="font-mono text-civic-700 hover:underline font-medium">
                         {c.ticketId}
                       </Link>
-                      <div className="text-[10px] font-mono text-ink-400 mt-0.5 uppercase">{c.source.replace('_', ' ')}</div>
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        <span className="text-[10px] font-mono text-ink-400 uppercase">{c.source.replace('_', ' ')}</span>
+                        {c.incidentGroupId && (
+                          <span title="Grouped in incident" className="inline-flex items-center text-[9px] font-mono text-amber-800 bg-amber-50 border border-amber-200 rounded px-1">
+                            <Link2 className="h-2.5 w-2.5 mr-0.5" /> GRP
+                          </span>
+                        )}
+                      </div>
                     </td>
-                    <td className="px-4 py-3.5 max-w-xs">
+                    <td className="px-3.5 py-3.5 max-w-[240px]">
                       <Link href={`/dashboard/complaints/${c.id}`} className="font-medium text-ink-950 hover:text-civic-700 line-clamp-1">
                         {c.title}
                       </Link>
                       <div className="text-ink-500 truncate mt-0.5">{c.locationText}</div>
                     </td>
-                    <td className="px-4 py-3.5 whitespace-nowrap"><CategoryBadge category={c.category} /></td>
-                    <td className="px-4 py-3.5 whitespace-nowrap"><PriorityBadge priority={c.priority} /></td>
-                    <td className="px-4 py-3.5 whitespace-nowrap text-ink-700">
+                    <td className="px-3.5 py-3.5 whitespace-nowrap"><CategoryBadge category={c.category} /></td>
+                    <td className="px-3.5 py-3.5 whitespace-nowrap"><PriorityBadge priority={c.priority} /></td>
+                    <td className="px-3.5 py-3.5 whitespace-nowrap text-ink-700">
                       {(c.departmentId && deptNameMap.get(c.departmentId)) || <span className="text-ink-400 italic">Unassigned</span>}
                     </td>
-                    <td className="px-4 py-3.5 whitespace-nowrap"><StatusBadge status={c.status} /></td>
-                    <td className="px-4 py-3.5 whitespace-nowrap font-mono text-[11px] text-ink-500">{formatRelativeDate(c.createdAt)}</td>
+                    <td className="px-3.5 py-3.5 whitespace-nowrap text-ink-700">
+                      {(c.assignedOfficerId && officerNameMap.get(c.assignedOfficerId)) || <span className="text-ink-400 italic">—</span>}
+                    </td>
+                    <td className="px-3.5 py-3.5 whitespace-nowrap"><StatusBadge status={c.status} /></td>
+                    <td className="px-3.5 py-3.5 whitespace-nowrap font-mono text-[11px] text-ink-500">{formatRelativeDate(c.createdAt)}</td>
+                    <td className="px-3.5 py-3.5 whitespace-nowrap font-mono text-[11px] text-ink-500">{formatRelativeDate(c.updatedAt)}</td>
                   </tr>
                 ))
               )}

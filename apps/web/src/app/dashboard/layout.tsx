@@ -112,7 +112,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             );
           })}
 
-          <div className="pt-4 mt-4 border-t border-white/10">
+          <div className="pt-4 mt-4 border-t border-white/10 space-y-1.5">
+            <Link
+              href="/track"
+              className="flex items-center gap-2.5 rounded-md border border-white/15 bg-white/[0.04] px-3 py-2 text-[13px] font-medium text-paper-100 hover:bg-white/[0.1] transition"
+            >
+              <ClipboardList className="h-4 w-4 text-civic-300" />
+              Public Tracker
+            </Link>
             <Link
               href="/voice-demo"
               className="flex items-center gap-2.5 rounded-md border border-white/15 bg-white/[0.04] px-3 py-2 text-[13px] font-medium text-paper-100 hover:bg-white/[0.1] transition"

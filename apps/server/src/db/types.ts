@@ -12,6 +12,8 @@ import type {
   ComplaintStatusHistoryEntry,
   ConversationMessage,
   Department,
+  DuplicateSuggestion,
+  IncidentGroup,
   IssueCluster,
   Organization,
   SupportedLanguage,
@@ -37,6 +39,8 @@ export interface LocalDatabaseSnapshot {
   departments: Department[];
   citizens: StoredCitizen[];
   issueClusters: IssueCluster[];
+  incidentGroups: IncidentGroup[];
+  duplicateSuggestions: DuplicateSuggestion[];
   complaints: Complaint[];
   assignments: Assignment[];
   callSessions: CallSession[];
@@ -52,8 +56,11 @@ export interface ComplaintFilterInput {
   status?: ComplaintStatus;
   priority?: ComplaintPriority;
   departmentId?: string;
+  assignedOfficerId?: string;
   cityId?: string;
   source?: ComplaintSource;
+  from?: string;
+  to?: string;
   sortBy?: 'createdAt' | 'updatedAt' | 'priority' | 'status' | 'ticketId';
   sortOrder?: 'asc' | 'desc';
   page?: number;
@@ -65,6 +72,8 @@ export interface CreateComplaintRecord {
   cityId: string | null;
   citizenId: string | null;
   departmentId: string | null;
+  assignedOfficerId?: string | null;
+  incidentGroupId?: string | null;
   clusterId: string | null;
   title: string;
   description: string;
@@ -85,6 +94,11 @@ export interface CreateComplaintRecord {
   duplicateOfId: string | null;
   possibleDuplicateIds: string[];
   isEmergencyFlagged: boolean;
+  resolutionNotes?: string | null;
+  resolvedAt?: string | null;
+  closedAt?: string | null;
+  reopenedAt?: string | null;
+  trackingToken?: string | null;
   isDemo: boolean;
   cityCodeForTicket?: string;
 }

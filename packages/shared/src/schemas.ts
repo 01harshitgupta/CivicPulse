@@ -47,11 +47,56 @@ export const updateComplaintSchema = z.object({
   priority: z.enum(COMPLAINT_PRIORITIES).optional(),
   status: z.enum(COMPLAINT_STATUSES).optional(),
   departmentId: z.string().trim().nullable().optional(),
+  assignedOfficerId: z.string().trim().nullable().optional(),
+  resolutionNotes: z.string().trim().max(2000).nullable().optional(),
   locationText: z.string().trim().min(2).max(300).optional(),
   landmark: z.string().trim().max(200).nullable().optional(),
   latitude: z.number().min(-90).max(90).nullable().optional(),
   longitude: z.number().min(-180).max(180).nullable().optional(),
   note: z.string().trim().max(500).optional(),
+});
+
+export const complaintStatusActionSchema = z.object({
+  status: z.enum(COMPLAINT_STATUSES),
+  reason: z.string().trim().min(2).max(500).optional(),
+});
+
+export const complaintAssignSchema = z.object({
+  departmentId: z.string().trim().min(1, 'Department ID is required'),
+  assignedOfficerId: z.string().trim().nullable().optional(),
+  reason: z.string().trim().max(500).optional(),
+});
+
+export const complaintResolveSchema = z.object({
+  resolutionNotes: z.string().trim().min(5, 'Resolution notes must be at least 5 characters').max(2000),
+  reason: z.string().trim().max(500).optional(),
+});
+
+export const complaintReasonActionSchema = z.object({
+  reason: z.string().trim().min(3, 'Please provide a reason').max(500),
+});
+
+export const approveDuplicateGroupSchema = z.object({
+  suggestionId: z.string().trim().optional(),
+  primaryComplaintId: z.string().trim().min(1),
+  candidateComplaintId: z.string().trim().min(1),
+  title: z.string().trim().min(3).max(160).optional(),
+});
+
+export const rejectDuplicateSchema = z.object({
+  suggestionId: z.string().trim().min(1),
+});
+
+export const removeFromGroupSchema = z.object({
+  complaintId: z.string().trim().min(1),
+});
+
+export const analyticsFilterSchema = z.object({
+  from: z.string().trim().optional(),
+  to: z.string().trim().optional(),
+  category: z.enum(COMPLAINT_CATEGORIES).optional(),
+  departmentId: z.string().trim().optional(),
+  days: z.coerce.number().int().min(7).max(90).optional().default(14),
 });
 
 export const complaintQuerySchema = z.object({
@@ -60,8 +105,11 @@ export const complaintQuerySchema = z.object({
   status: z.enum(COMPLAINT_STATUSES).optional(),
   priority: z.enum(COMPLAINT_PRIORITIES).optional(),
   departmentId: z.string().trim().optional(),
+  assignedOfficerId: z.string().trim().optional(),
   cityId: z.string().trim().optional(),
   source: z.enum(COMPLAINT_SOURCES).optional(),
+  from: z.string().trim().optional(),
+  to: z.string().trim().optional(),
   sortBy: z.enum(['createdAt', 'updatedAt', 'priority', 'status', 'ticketId']).optional().default('createdAt'),
   sortOrder: z.enum(['asc', 'desc']).optional().default('desc'),
   page: z.coerce.number().int().min(1).optional().default(1),
